@@ -1,0 +1,35 @@
+
+================================================================================
+PARTS FROM OTHER PROJECTS IN THIS FILE
+================================================================================
+
+Handy Meta as a whole is offered under the GNU Affero General Public License,
+version 3 or later (text above). The part listed here was written by others.
+It is in this file as its authors published it and keeps its own
+licence. That licence allows using the part inside a program under
+the AGPL. The notices and licence texts follow this list.
+
+1. pdf-lib 1.17.1
+   Copyright (c) 2019 Andrew Dillon. MIT License, text below.
+   Source code: https://github.com/Hopding/pdf-lib
+   Used for: reading the objects of a PDF file and writing the updated copy.
+   In this file: the readable version from the npm package (dist/pdf-lib.js).
+   One change: the 14 tables with the widths of letters in the standard fonts
+   were taken out, because the tool does not use them.
+   pdf-lib carries smaller parts inside, with their notices kept in the code:
+     - tslib, Copyright (c) Microsoft Corporation, Apache License 2.0,
+     - pako 1.x, a port of zlib, MIT License and zlib License, texts below,
+     - @pdf-lib/standard-fonts, Copyright (c) 2018 Andrew Dillon, and
+       @pdf-lib/upng, Copyright (c) 2017 Photopea, MIT License, texts below,
+     - stream readers from PDF.js, Copyright 2012 Mozilla Foundation, one of
+       them after XPDF, Copyright 1996-2003 Glyph & Cog, LLC, made available
+       under the Apache License 2.0,
+     - parts of base64-arraybuffer, Copyright (c) 2012 Niklas von Hertzen, and
+       of PDFKit, Copyright (c) 2014 Devon Govett. Both are under the MIT
+       License: the same terms as in the text "pdf-lib" below.
+
+--------------------------------------------------------------------------------
+The texts below, in this order:
+  Apache License 2.0 (tslib, stream readers from PDF.js) · pdf-lib ·
+  @pdf-lib/standard-fonts · @pdf-lib/upng · pako · zlib (in pako)
+--------------------------------------------------------------------------------

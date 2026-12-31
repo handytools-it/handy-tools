@@ -1,0 +1,126 @@
+/* ---------------------------------------------------------------------------
+   The look shared by every handytools.it tool.
+   Colours come only from the variables below. Fonts are the ones already on the device: nothing is loaded.
+   The same sheet is used twice: by the page itself and inside the tool's own shadow tree (see kit.js).
+   --------------------------------------------------------------------------- */
+:root, :host {
+  --mat: #17463a; --mat2: #1c5143; --mline: #2a6453; --onmat: #e5f1ec; --onmat1: #fff;
+  --paper: #f4f7f5; --card: #fff; --field: #fff; --ink: #16231f; --mute: #50605a; --line: #cdd9d3; --hair: #e1e9e5; --soft: #e7eeea; --rim: #6b7c75;
+  --link: #0b655f; --ok: #17683a; --red: #b3261c; --badbg: #fdecea; --okbg: #e6f4ec;
+  --yellow: #ffdc2e; --yellowh: #ffe667; --fold: #f2ae22; --onyellow: #0e2b20; --teal: #38b0a8; --edge: #0e2b20; --frame: #0e2b20;
+  --shadow: 0 1px 0 rgba(22, 35, 31, .08), 0 12px 28px -14px rgba(22, 35, 31, .35);
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root, :host {
+    --mat: #103229; --mat2: #153d32; --mline: #1f4d40; --onmat: #dcebe5;
+    --paper: #0e1714; --card: #15211d; --field: #0e1714; --ink: #e3eee9; --mute: #a2b4ac; --line: #2c3f38; --hair: #22332d; --soft: #1a2823; --rim: #7d9188;
+    --link: #74d8d0; --ok: #6fd69a; --red: #ff9a90; --badbg: #3a1815; --okbg: #12301f; --edge: #050d0a; --frame: #3d5a4f;
+    --shadow: 0 1px 0 rgba(0, 0, 0, .4), 0 12px 28px -14px rgba(0, 0, 0, .8);
+    color-scheme: dark;
+  }
+}
+
+html, body { margin: 0; background: var(--paper); }
+noscript { display: block; padding: 2rem; font: 400 1.1rem/1.5 var(--sans); color: var(--ink); }
+
+:host { display: block; color: var(--ink); font: 400 1.0625rem/1.5 var(--sans); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+.page { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; background: var(--paper); overflow-wrap: break-word; overflow-x: clip; }
+.wrap { width: 100%; max-width: 68rem; margin: 0 auto; padding: 0 1.1rem; }
+h1, h2, h3, p, ul, ol { margin: 0; }
+h2 { font-size: 1.25rem; line-height: 1.2; }
+h3 { font-size: 1.05rem; line-height: 1.25; }
+a { color: var(--link); text-underline-offset: .18em; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: default; }
+:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; border-radius: 3px; }
+.top :focus-visible, .foot :focus-visible { outline-color: var(--yellow); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+svg.i { width: 1.25rem; height: 1.25rem; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* The mat: top bar and footer, with the yellow ruler under the bar */
+.top, .foot { background-color: var(--mat); color: var(--onmat); background-image: linear-gradient(var(--mline) 1px, transparent 1px), linear-gradient(90deg, var(--mline) 1px, transparent 1px); background-size: 3rem 3rem; background-position: -1px -1px; }
+.top { background-position: -1px calc(100% + 3rem - 1px); }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.1rem; padding-top: .7rem; padding-bottom: .7rem; }
+.brand { color: var(--onmat1); font-weight: 700; font-size: 1.05rem; white-space: nowrap; text-decoration: none; padding: .4rem 0; }
+.brand:hover { text-decoration: underline; }
+.top h1 { display: flex; align-items: center; gap: .55rem; color: var(--onmat1); font-size: 1.3rem; line-height: 1.2; letter-spacing: -.01em; margin-right: auto; }
+.top h1 svg { width: 1.7rem; height: 1.7rem; flex: none; }
+.acts { display: flex; flex-wrap: wrap; gap: .5rem; }
+.ruler { height: 18px; flex: none; background-color: var(--yellow); border-top: 3px solid var(--edge); border-bottom: 3px solid var(--edge); background-image: linear-gradient(90deg, var(--onyellow) 2px, transparent 2px), linear-gradient(90deg, var(--onyellow) 1.5px, transparent 1.5px); background-size: 3rem 10px, .6rem 5px; background-repeat: repeat-x; }
+main { flex: 1; padding: 1.4rem 0 2.4rem; }
+.foot { padding: 1rem 0 1.2rem; font-size: .95rem; }
+.foot .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1.2rem; }
+.foot p { margin-right: auto; }
+.foot a { color: var(--onmat1); }
+.foot small { display: block; font-size: .85rem; color: var(--onmat); }
+
+/* Buttons: yellow with a dark outline, like the board */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: .45rem; min-height: 2.75rem; padding: .45rem 1rem .6rem; background: var(--yellow); color: var(--onyellow); font-weight: 700; line-height: 1.2; text-decoration: none; text-align: center; border: 2.5px solid var(--edge); border-radius: .6rem; box-shadow: inset 0 -.28rem 0 var(--fold); }
+.btn:hover:not(:disabled) { background: var(--yellowh); }
+.btn:disabled { background: var(--soft); color: var(--mute); border-color: var(--rim); box-shadow: none; }
+.btn.big { font-size: 1.15rem; min-height: 3.2rem; padding-left: 1.4rem; padding-right: 1.4rem; }
+.btn.quiet { background: transparent; color: var(--ink); border: 2px solid currentColor; box-shadow: none; padding-bottom: .45rem; font-weight: 600; }
+.btn.quiet:hover:not(:disabled) { background: var(--soft); }
+.btn.quiet:disabled { color: var(--mute); border-color: var(--line); background: transparent; }
+.top .btn.quiet, .foot .btn.quiet { color: var(--onmat1); padding: .3rem .8rem; }
+.top .btn.quiet:hover, .foot .btn.quiet:hover { background: var(--mat2); }
+.ib { display: inline-grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; background: transparent; color: var(--ink); border: 0; border-radius: .5rem; }
+.ib:hover:not(:disabled) { background: var(--soft); }
+.ib:disabled { color: var(--mute); opacity: .6; }
+.lk { background: none; border: 0; padding: .35rem 0; min-height: 2.75rem; color: var(--link); text-decoration: underline; text-underline-offset: .18em; text-align: left; }
+.lk:disabled { color: var(--mute); text-decoration: none; }
+
+/* Fields */
+.in { display: block; width: 100%; min-height: 2.75rem; padding: .5rem .7rem; background: var(--field); color: var(--ink); border: 1.5px solid var(--rim); border-radius: .5rem; line-height: 1.4; }
+.in::placeholder { color: var(--mute); opacity: 1; font-style: italic; }
+textarea.in { resize: vertical; }
+.lab { display: block; font-weight: 700; margin-bottom: .3rem; }
+.hint { color: var(--mute); font-size: .95rem; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.check { display: flex; align-items: center; gap: .6rem; min-height: 2.75rem; cursor: pointer; }
+.check input { width: 1.3rem; height: 1.3rem; flex: none; accent-color: var(--link); margin: 0; }
+input[type=range] { display: block; width: 100%; min-height: 2.75rem; margin: 0; accent-color: var(--link); }
+progress { display: block; width: 100%; height: .7rem; accent-color: var(--link); }
+output { font-variant-numeric: tabular-nums; }
+/* A choice of one from a few: real radio buttons, drawn as a strip */
+.seg { display: flex; flex-wrap: wrap; border: 0; margin: 0; padding: 0; min-width: 0; gap: .4rem; }
+.seg legend { padding: 0; font-weight: 700; margin-bottom: .3rem; }
+.seg label { position: relative; display: block; cursor: pointer; }
+.seg input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.seg span { display: inline-flex; align-items: center; min-height: 2.75rem; padding: .35rem .9rem; background: var(--card); color: var(--ink); border: 1.5px solid var(--rim); border-radius: .5rem; }
+.seg input:checked + span { background: var(--yellow); color: var(--onyellow); border: 2.5px solid var(--edge); padding: calc(.35rem - 1px) calc(.9rem - 1px); font-weight: 700; }
+.seg input:focus-visible + span { outline: 3px solid var(--link); outline-offset: 2px; }
+.seg input:disabled + span { color: var(--mute); border-color: var(--line); }
+
+/* Sheets and messages */
+.card { background: var(--card); border: 2.5px solid var(--frame); border-radius: .8rem; box-shadow: var(--shadow); padding: 1.1rem; }
+.msg { margin: 0; padding: .6rem .8rem; border-left: 4px solid var(--teal); background: var(--soft); color: var(--ink); border-radius: 0 .4rem .4rem 0; }
+.msg.bad { border-left-color: var(--red); background: var(--badbg); }
+.msg.good { border-left-color: var(--ok); background: var(--okbg); }
+.msg:empty { display: none; }
+.toast { position: fixed; left: 50%; bottom: 1.2rem; transform: translateX(-50%); z-index: 20; max-width: calc(100% - 2rem); padding: .65rem 1rem; background: var(--ink); color: var(--paper); border-radius: .6rem; box-shadow: var(--shadow); font-weight: 600; text-align: center; }
+.toast:empty { display: none; }
+
+/* The "About" sheet: an element of the page, not a system window */
+dialog.about { width: calc(100% - 1.6rem); max-width: 42rem; max-height: calc(100% - 1.6rem); padding: 0; background: var(--card); color: var(--ink); border: 2.5px solid var(--frame); border-radius: .8rem; box-shadow: var(--shadow); }
+dialog.about::backdrop { background: rgba(6, 20, 15, .6); }
+.about .head { position: sticky; top: 0; display: flex; align-items: center; gap: .6rem; padding: .6rem .6rem .6rem 1.2rem; background: var(--card); border-bottom: 1px solid var(--line); }
+.about .head h2 { margin-right: auto; }
+.about .body { padding: 1rem 1.2rem 1.3rem; display: grid; gap: .8rem; }
+.about h3 { margin-top: .5rem; }
+.about ul { padding-left: 1.2rem; display: grid; gap: .3rem; }
+.about pre { margin: 0; padding: .8rem; max-height: 22rem; overflow: auto; background: var(--soft); color: var(--ink); border: 1px solid var(--line); border-radius: .4rem; font: 400 .8rem/1.45 var(--mono); white-space: pre-wrap; }
+.about .ver { font-family: var(--mono); font-size: .9rem; color: var(--mute); }
+
+@media (max-width: 640px) {
+  .top h1 { flex: 1 1 auto; font-size: 1.15rem; }
+  .bar { column-gap: .6rem; } .brand { font-size: .95rem; } .acts { flex: 1 0 100%; }
+  .card { padding: .9rem; }
+}
+@media (prefers-reduced-motion: reduce) { * { animation-duration: .01ms !important; transition-duration: .01ms !important; } }

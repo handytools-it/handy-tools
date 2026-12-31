@@ -1,0 +1,14 @@
+name: Something does not work
+description: Tell us what happened. Do not attach private files or other people's data.
+body:
+  - type: dropdown
+    attributes: { label: Which tool?, options: [Handy Wheel, Handy Shrink, Handy Tag, Handy PDF, Handy Slim, Handy Fill, Handy Meta, Handy Deck, Rooms for Handy Deck] }
+    validations: { required: true }
+  - type: textarea
+    attributes: { label: What did you do, and what happened? }
+    validations: { required: true }
+  - type: textarea
+    attributes: { label: What did you expect? }
+  - type: input
+    attributes: { label: "Version, browser and device", placeholder: "1.0.0, Firefox 140, Windows 11" }
+    validations: { required: true }

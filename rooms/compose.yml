@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+services:
+  handy-rooms:
+    container_name: handy-rooms
+    build:
+      context: ..
+      dockerfile: rooms/Dockerfile
+    environment:
+      PORT: "3040"
+      HOST: "0.0.0.0"
+      TRUST_PROXY: "1"
+      # the contact form of the site: values from rooms/.env, empty = the form says to write an e-mail
+      SMTP_HOST: "${SMTP_HOST:-}"
+      SMTP_PORT: "${SMTP_PORT:-465}"
+      SMTP_USER: "${SMTP_USER:-}"
+      SMTP_PASS: "${SMTP_PASS:-}"
+      MAIL_FROM: "${MAIL_FROM:-}"
+      CONTACT_TO: "${CONTACT_TO:-}"
+    networks:
+      - web
+    mem_limit: 256m
+    cpus: 0.5
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "1m"
+        max-file: "2"
+
+networks:
+  web:
+    external: true

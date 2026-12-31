@@ -1,0 +1,10 @@
+{
+  "id": "code",
+  "file": "code.html",
+  "version": "1.0.1",
+  "date": "2026-12-31",
+  "title": "Handy Tag",
+  "description": "Turns a link, a text or Wi-Fi details into a QR Code to print or show. Works on your device, without the internet.",
+  "note": "The encoder is written for this project from the published standard ISO/IEC 18004. No code from other projects is used. QR Code is a registered trademark of DENSO WAVE INCORPORATED.",
+  "icon": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><g fill='#ffdc2e' stroke='#0e2b20' stroke-width='2.5'><rect x='3' y='3' width='11' height='11' rx='2'/><rect x='18' y='3' width='11' height='11' rx='2'/><rect x='3' y='18' width='11' height='11' rx='2'/></g><path d='M7 7h3v3H7zM22 7h3v3h-3zM7 22h3v3H7z' fill='#0e2b20'/><path d='M19 19h4v4h-4zM25 25h4v4h-4zM25 19h4M19 27h3' fill='#38b0a8' stroke='#0e2b20' stroke-width='2' stroke-linejoin='round'/></svg>"
+}

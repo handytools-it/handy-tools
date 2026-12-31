@@ -1,0 +1,38 @@
+
+==============================================================================
+ WORKS BY OTHER PEOPLE INSIDE HANDY FILL
+==============================================================================
+
+1. pdf-lib 1.17.1
+   Copyright (c) 2019 Andrew Dillon. MIT License, text "pdf-lib" below.
+   Source code: https://github.com/Hopding/pdf-lib
+   In this file: the readable version from the npm package (dist/pdf-lib.js);
+   the unused tables of letter widths of the standard fonts were taken out.
+   It fills in PDF forms and writes the PDF files.
+   pdf-lib carries smaller parts inside, with their notices kept in the code:
+     - tslib, Copyright (c) Microsoft Corporation, Apache License 2.0,
+     - pako 1.x, a port of zlib, MIT License and zlib License, texts below,
+     - @pdf-lib/standard-fonts, Copyright (c) 2018 Andrew Dillon, and
+       @pdf-lib/upng, Copyright (c) 2017 Photopea, MIT License, texts below,
+     - stream readers from PDF.js, Copyright 2012 Mozilla Foundation, one of
+       them after XPDF, Copyright 1996-2003 Glyph & Cog, LLC, made available
+       under the Apache License 2.0,
+     - parts of base64-arraybuffer, Copyright (c) 2012 Niklas von Hertzen, and
+       of PDFKit, Copyright (c) 2014 Devon Govett. Both are under the MIT
+       License: the same terms as in the text "pdf-lib" below.
+
+2. Fonts, in the block "fonts". All are CHANGED versions: fewer characters, no
+   hinting, and new names, as their licence asks. The shapes and widths of the
+   letters were not changed.
+   - Handy Doc Humanist, made from Carlito 1.103.
+     Copyright (c) 2010-2013 by tyPoland Lukasz Dziedzic with Reserved Font
+     Name "Carlito".
+   - Handy Doc Sans, Handy Doc Serif and Handy Doc Mono, made from Liberation
+     Sans, Serif and Mono 2.1.5.
+     Digitized data copyright (c) 2010 Google Corporation.
+     Copyright (c) 2012 Red Hat, Inc.
+   Licence of all of them: SIL Open Font License, Version 1.1, text below.
+   The PDF files made by the tool carry the letters they use. The licence allows
+   that, and the documents themselves do not fall under it.
+
+------------------------------------------------------------------------------

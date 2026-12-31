@@ -1,0 +1,12 @@
+
+/* ---- Code to scan ---- */
+.cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.2rem; align-items: start; }
+.what, .out, .part { display: grid; gap: .9rem; }
+/* The code is always black on white, also in the dark look: that is how phones read it */
+.sheet { display: grid; place-items: center; min-height: 14rem; padding: .6rem; background: #fff; border: 1px solid var(--line); border-radius: .5rem; }
+.pic { display: block; width: 100%; max-width: 22rem; height: auto; image-rendering: pixelated; }
+.empty { max-width: 16rem; text-align: center; color: #50605a; }
+.facts:empty { display: none; }
+.small { font-size: .82rem; }
+
+@media (max-width: 760px) { .cols { grid-template-columns: minmax(0, 1fr); } }

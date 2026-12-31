@@ -1,0 +1,758 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+/* ---- Handy Deck online rooms: built on kit.css ---- */
+body {
+  color: var(--ink);
+  font: 400 1.0625rem/1.5 var(--sans);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+
+.stack { display: grid; gap: 1rem; }
+.stack-sm { display: grid; gap: .6rem; }
+.narrow { max-width: 34rem; margin: 0 auto; width: 100%; }
+.field { display: grid; gap: .25rem; min-width: 0; }
+.notice { font-size: .92rem; line-height: 1.45; }
+
+/* Fix: disabled selected scale button must stay legible in dark and light mode */
+.seg input:checked:disabled + span {
+  background: var(--soft);
+  color: var(--ink);
+  border-color: var(--rim);
+}
+
+/* Compact frame padding when inside a room so table + hand fit on 1280x800 without scroll */
+.page.in-room .top .bar {
+  padding-top: .35rem;
+  padding-bottom: .35rem;
+}
+.page.in-room main {
+  padding: .5rem 0 .85rem;
+}
+.room-stack {
+  display: grid;
+  gap: .5rem;
+}
+
+/* Top line of the room */
+.room-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .45rem .85rem;
+  padding: .35rem .65rem;
+  background: var(--card);
+  border: 2px solid var(--line);
+  border-radius: .75rem;
+}
+.room-count {
+  color: var(--mute);
+  font-weight: 600;
+  font-size: .95rem;
+  font-variant-numeric: tabular-nums;
+  margin-right: auto;
+}
+.watch-check {
+  font-size: .95rem;
+}
+.settings-panel {
+  border-color: var(--teal);
+}
+.btn.danger {
+  background: var(--badbg);
+  color: var(--red);
+  border: 2px solid var(--red);
+  box-shadow: none;
+  padding-bottom: .45rem;
+  font-weight: 700;
+}
+.btn.danger:hover:not(:disabled) {
+  background: var(--red);
+  color: var(--paper);
+}
+
+/* Table arena: default grid layout (used on <= 900 px and > 12 people) */
+.arena {
+  display: grid;
+  gap: .75rem;
+}
+.table-top {
+  display: none;
+}
+.table-center {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: .45rem;
+  text-align: center;
+  padding: .85rem 1rem;
+  background: var(--mat);
+  color: var(--onmat1);
+  border: 2.5px solid var(--mline);
+  border-radius: .8rem;
+}
+.center-status {
+  font-weight: 700;
+  font-size: 1.05rem;
+  line-height: 1.25;
+  color: var(--onmat1);
+  font-variant-numeric: tabular-nums;
+}
+.center-status.all-ready {
+  color: var(--yellow);
+}
+.center-hint {
+  color: var(--onmat);
+  font-size: .92rem;
+}
+.dist-list {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .3rem;
+}
+.dist-item {
+  display: inline-block;
+  padding: .16rem .48rem;
+  background: var(--mat2);
+  color: var(--onmat1);
+  border: 1.5px solid var(--mline);
+  border-radius: .45rem;
+  font-size: .88rem;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+.dist-item.uncounted {
+  border-style: dashed;
+  color: var(--onmat);
+}
+.dist-item b {
+  font-weight: 800;
+}
+
+/* Seats and cards */
+.seats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.2rem, 1fr));
+  gap: .65rem .5rem;
+  align-items: start;
+}
+.seat {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  min-width: 0;
+  text-align: center;
+}
+.seat.menu-open {
+  z-index: 25;
+}
+.seat-body,
+.seat-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .25rem;
+  min-width: 0;
+  max-width: 100%;
+  text-align: center;
+}
+.seat-btn {
+  width: 100%;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 1px;
+  background: transparent;
+  border: 2px solid transparent;
+  border-radius: .7rem;
+  color: inherit;
+}
+.seat-btn:hover,
+.seat-btn:focus-visible {
+  border-color: var(--link);
+  background: var(--soft);
+}
+
+.slot {
+  width: 5.2rem;
+  max-width: 100%;
+  height: 6.2rem;
+  border-radius: .65rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: .15rem;
+  padding: .2rem .15rem;
+  min-width: 0;
+  flex: none;
+}
+.slot.empty {
+  background: var(--soft);
+  border: 2.5px dashed var(--rim);
+  color: var(--mute);
+  font-weight: 700;
+  font-size: 1.25rem;
+}
+.slot.down {
+  background-color: var(--yellow);
+  color: var(--onyellow);
+  border: 2.5px solid var(--edge);
+  box-shadow: 0 .22rem 0 var(--edge);
+  background-image: repeating-linear-gradient(135deg, transparent 0 .65rem, var(--fold) .65rem .77rem);
+}
+.slot.down .back-seal {
+  display: grid;
+  place-items: center;
+  width: 50%;
+  aspect-ratio: 1;
+  background: #fdfdfb;
+  border: 2px solid var(--edge);
+  border-radius: 50%;
+}
+.slot.down svg {
+  width: 64%;
+  height: auto;
+}
+.slot.up {
+  background: #fdfdfb;
+  color: #16231f;
+  border: 2.5px solid var(--frame);
+  box-shadow: 0 .22rem 0 var(--frame);
+}
+.slot.up.is-low {
+  border-color: #17683a;
+  box-shadow: 0 .22rem 0 #17683a;
+}
+.slot.up.is-high {
+  border-color: #b3261c;
+  box-shadow: 0 .22rem 0 #b3261c;
+}
+.slot.up .big-val {
+  font-weight: 800;
+  font-size: 44px;
+  line-height: 1;
+  letter-spacing: -.04em;
+  font-variant-numeric: tabular-nums;
+}
+.slot.up .big-val.mid {
+  font-size: 28px;
+  line-height: 1.05;
+  letter-spacing: -.03em;
+}
+.slot.up .big-val.long {
+  font-size: 16px;
+  line-height: 1.15;
+  letter-spacing: 0;
+}
+/* the lowest and the highest card carry a tag on their lower edge, so the value stays big and in the middle */
+.slot.up { position: relative; }
+.slot-mark { position: absolute; left: 50%; bottom: 0; transform: translate(-50%, 62%); padding: .16rem .5rem .2rem; border-radius: 1rem; font-size: .76rem; font-weight: 800; line-height: 1.2; letter-spacing: 0; white-space: nowrap; color: #fff; box-shadow: 0 0 0 2px #fdfdfb; }
+.slot-mark.low { background: #17683a; }
+.slot-mark.high { background: #b3261c; }
+
+.seat-info {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  max-width: 100%;
+  min-width: 0;
+}
+.seat-name {
+  font-weight: 700;
+  font-size: .9rem;
+  line-height: 1.2;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.seat-meta {
+  font-size: .74rem;
+  font-weight: 500;
+  line-height: 1.15;
+  color: var(--mute);
+}
+
+/* Small menu for host actions on a person (fixed bottom sheet on grid/narrow, anchored on oval) */
+.person-menu {
+  position: fixed;
+  left: 50%;
+  bottom: 1rem;
+  transform: translateX(-50%);
+  width: min(18rem, calc(100vw - 1.5rem));
+  z-index: 30;
+  display: grid;
+  gap: .4rem;
+  padding: .65rem;
+  background: var(--card);
+  color: var(--ink);
+  border: 2.5px solid var(--frame);
+  border-radius: .75rem;
+  box-shadow: var(--shadow);
+  text-align: left;
+}
+.person-menu .pm-name {
+  font-weight: 700;
+  font-size: .92rem;
+  padding: 0 .2rem;
+  overflow-wrap: anywhere;
+}
+.person-menu button {
+  width: 100%;
+}
+
+/* Watchers line below the table */
+.watchers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .25rem .65rem;
+  padding: .2rem .35rem;
+  font-size: .9rem;
+  color: var(--mute);
+}
+.watchers-lab {
+  font-weight: 700;
+}
+.watcher-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.watcher-wrap.menu-open {
+  z-index: 25;
+}
+.watcher-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: .25rem;
+  color: var(--ink);
+}
+.watcher-btn {
+  display: inline-flex;
+  align-items: baseline;
+  gap: .25rem;
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+  padding: .35rem .55rem;
+  background: transparent;
+  border: 1.5px solid var(--line);
+  border-radius: .5rem;
+  color: var(--ink);
+}
+.watcher-btn:hover,
+.watcher-btn:focus-visible {
+  border-color: var(--link);
+  background: var(--soft);
+}
+
+/* Your cards (hand) */
+.hand-box {
+  background: var(--card);
+  border: 2px solid var(--line);
+  border-radius: .75rem;
+  padding: .5rem .6rem;
+}
+.hand-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5.6rem, 1fr));
+  gap: .5rem .45rem;
+}
+.pc {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  justify-items: center;
+  align-items: center;
+  gap: .1rem;
+  min-width: 0;
+  min-height: 5.8rem;
+  padding: .32rem .25rem .35rem;
+  background: #fdfdfb;
+  color: #16231f;
+  border: 2.5px solid var(--frame);
+  border-radius: .65rem;
+  box-shadow: 0 .2rem 0 var(--frame);
+  text-align: center;
+}
+/* only where there is a pointer: after a touch the highlight would stay and look like a chosen card */
+@media (hover: hover) {
+  .pc:hover:not(.selected) { background: #fff8d2; }
+}
+.pc:active:not(:disabled) {
+  transform: translateY(.1rem);
+  box-shadow: 0 .1rem 0 var(--frame);
+}
+.pc.selected {
+  background: var(--yellow);
+  color: var(--onyellow);
+  border-color: var(--edge);
+  box-shadow: 0 .26rem 0 var(--edge);
+  transform: translateY(-.16rem);
+}
+.pc .v {
+  justify-self: start;
+  padding-left: .12rem;
+  font-weight: 800;
+  font-size: 1.15rem;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+.pc .v.long {
+  font-size: .85rem;
+  line-height: 1.3;
+}
+.pc .n {
+  font-size: .7rem;
+  font-weight: 700;
+  line-height: 1.12;
+}
+.pc .pic {
+  display: block;
+  max-width: 70%;
+  max-height: 2.8rem;
+  width: auto;
+  height: auto;
+  min-height: 0;
+}
+
+/* ---- Wide screen: oval table (> 900 px, <= 12 players) + one-row hand ---- */
+@media (min-width: 901px) {
+  .hand-grid {
+    display: flex;
+    justify-content: center;
+    gap: .45rem;
+  }
+  .pc {
+    flex: 1 1 0;
+    max-width: 7.2rem;
+    height: 7rem;
+    min-height: 7rem;
+  }
+  .pc .pic {
+    max-height: 2.5rem;
+  }
+
+  .arena.is-oval {
+    display: block;
+    position: relative;
+    height: 468px;
+  }
+  .arena.is-oval .table-top {
+    display: block;
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 70%;
+    height: 56%;
+    border-radius: 999px;
+    background: radial-gradient(ellipse at 50% 42%, var(--mat2) 0%, var(--mat) 78%);
+    border: 3px solid var(--mline);
+    box-shadow: inset 0 0 0 6px var(--mat), var(--shadow);
+  }
+  .arena.is-oval .table-center {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 2;
+    width: min(44%, 320px);
+    padding: .35rem .5rem;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+  }
+  .arena.is-oval .seats {
+    display: block;
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .arena.is-oval .seat {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    pointer-events: auto;
+    width: 6.2rem;
+  }
+  .arena.is-oval .seat-btn {
+    width: auto;
+  }
+  .arena.is-oval .seat-top .seat-body,
+  .arena.is-oval .seat-top .seat-btn {
+    flex-direction: column-reverse;
+  }
+  .arena.is-oval .slot {
+    width: 74px;
+    height: 86px;
+  }
+  .arena.is-oval .seat-name {
+    max-width: 6.2rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .arena.is-oval .seat-meta {
+    white-space: nowrap;
+  }
+
+  /* Slightly more compact cards for 9 to 12 people around the oval */
+  .arena.is-oval[data-n="9"] .seat,
+  .arena.is-oval[data-n="10"] .seat,
+  .arena.is-oval[data-n="11"] .seat,
+  .arena.is-oval[data-n="12"] .seat {
+    width: 5.4rem;
+  }
+  .arena.is-oval[data-n="9"] .slot,
+  .arena.is-oval[data-n="10"] .slot,
+  .arena.is-oval[data-n="11"] .slot,
+  .arena.is-oval[data-n="12"] .slot {
+    width: 66px;
+    height: 80px;
+  }
+  .arena.is-oval[data-n="9"] .slot.up .big-val,
+  .arena.is-oval[data-n="10"] .slot.up .big-val,
+  .arena.is-oval[data-n="11"] .slot.up .big-val,
+  .arena.is-oval[data-n="12"] .slot.up .big-val {
+    font-size: 41px;
+  }
+  .arena.is-oval[data-n="9"] .seat-name,
+  .arena.is-oval[data-n="10"] .seat-name,
+  .arena.is-oval[data-n="11"] .seat-name,
+  .arena.is-oval[data-n="12"] .seat-name {
+    max-width: 5.4rem;
+  }
+
+  /* Anchored person menu next to the pressed seat on the oval table */
+  .arena.is-oval .seat .person-menu {
+    position: absolute;
+    bottom: auto;
+    left: auto;
+    right: auto;
+    transform: none;
+    width: 12.5rem;
+  }
+  .arena.is-oval .seat.menu-below .person-menu {
+    top: calc(100% + .25rem);
+  }
+  .arena.is-oval .seat.menu-above .person-menu {
+    bottom: calc(100% + .25rem);
+  }
+  .arena.is-oval .seat.menu-left .person-menu {
+    left: 0;
+  }
+  .arena.is-oval .seat.menu-right .person-menu {
+    right: 0;
+  }
+  .arena.is-oval .seat.menu-center .person-menu {
+    left: 50%;
+    transform: translateX(-50%);
+  }
+
+  /* Even arc-length seat positions around the oval (seat-0 = you at bottom centre) */
+  .arena.is-oval[data-n="1"] .seat-0 { left: 50.0%; top: 86.2%; }
+  .arena.is-oval[data-n="2"] .seat-0 { left: 50.0%; top: 86.2%; }
+  .arena.is-oval[data-n="2"] .seat-1 { left: 50.0%; top: 13.8%; }
+  .arena.is-oval[data-n="3"] .seat-0 { left: 50.0%; top: 86.2%; }
+  .arena.is-oval[data-n="3"] .seat-1 { left: 17.52%; top: 25.71%; }
+  .arena.is-oval[data-n="3"] .seat-2 { left: 82.48%; top: 25.71%; }
+  .arena.is-oval[data-n="4"] .seat-0 { left: 50.0%; top: 86.2%; }
+  .arena.is-oval[data-n="4"] .seat-1 { left: 6.2%; top: 50.0%; }
+  .arena.is-oval[data-n="4"] .seat-2 { left: 50.0%; top: 13.8%; }
+  .arena.is-oval[data-n="4"] .seat-3 { left: 93.8%; top: 50.0%; }
+  .arena.is-oval[data-n="5"] .seat-0 { left: 50.0%; top: 86.2%; }
+  .arena.is-oval[data-n="5"] .seat-1 { left: 11.65%; top: 67.49%; }
+  .arena.is-oval[data-n="5"] .seat-2 { left: 30.23%; top: 17.7%; }
+  .arena.is-oval[data-n="5"] .seat-3 { left: 69.77%; top: 17.7%; }
+  .arena.is-oval[data-n="5"] .seat-4 { left: 88.35%; top: 67.49%; }
+  .arena.is-oval[data-n="6"] .seat-0 { left: 50.0%; top: 86.2%; }
+  .arena.is-oval[data-n="6"] .seat-1 { left: 17.52%; top: 74.29%; }
+  .arena.is-oval[data-n="6"] .seat-2 { left: 17.52%; top: 25.71%; }
+  .arena.is-oval[data-n="6"] .seat-3 { left: 50.0%; top: 13.8%; }
+  .arena.is-oval[data-n="6"] .seat-4 { left: 82.48%; top: 25.71%; }
+  .arena.is-oval[data-n="6"] .seat-5 { left: 82.48%; top: 74.29%; }
+  .arena.is-oval[data-n="7"] .seat-0 { left: 50.0%; top: 86.2%; }
+  .arena.is-oval[data-n="7"] .seat-1 { left: 21.96%; top: 77.81%; }
+  .arena.is-oval[data-n="7"] .seat-2 { left: 9.4%; top: 36.41%; }
+  .arena.is-oval[data-n="7"] .seat-3 { left: 35.85%; top: 15.74%; }
+  .arena.is-oval[data-n="7"] .seat-4 { left: 64.15%; top: 15.74%; }
+  .arena.is-oval[data-n="7"] .seat-5 { left: 90.6%; top: 36.41%; }
+  .arena.is-oval[data-n="7"] .seat-6 { left: 78.04%; top: 77.81%; }
+  .arena.is-oval[data-n="8"] .seat-0 { left: 50.0%; top: 86.2%; }
+  .arena.is-oval[data-n="8"] .seat-1 { left: 25.39%; top: 79.95%; }
+  .arena.is-oval[data-n="8"] .seat-2 { left: 6.2%; top: 50.0%; }
+  .arena.is-oval[data-n="8"] .seat-3 { left: 25.39%; top: 20.05%; }
+  .arena.is-oval[data-n="8"] .seat-4 { left: 50.0%; top: 13.8%; }
+  .arena.is-oval[data-n="8"] .seat-5 { left: 74.61%; top: 20.05%; }
+  .arena.is-oval[data-n="8"] .seat-6 { left: 93.8%; top: 50.0%; }
+  .arena.is-oval[data-n="8"] .seat-7 { left: 74.61%; top: 79.95%; }
+  .arena.is-oval[data-n="9"] .seat-0 { left: 50.0%; top: 86.2%; }
+  .arena.is-oval[data-n="9"] .seat-1 { left: 28.07%; top: 81.34%; }
+  .arena.is-oval[data-n="9"] .seat-2 { left: 8.31%; top: 61.09%; }
+  .arena.is-oval[data-n="9"] .seat-3 { left: 17.52%; top: 25.71%; }
+  .arena.is-oval[data-n="9"] .seat-4 { left: 38.99%; top: 14.96%; }
+  .arena.is-oval[data-n="9"] .seat-5 { left: 61.01%; top: 14.96%; }
+  .arena.is-oval[data-n="9"] .seat-6 { left: 82.48%; top: 25.71%; }
+  .arena.is-oval[data-n="9"] .seat-7 { left: 91.69%; top: 61.09%; }
+  .arena.is-oval[data-n="9"] .seat-8 { left: 71.93%; top: 81.34%; }
+  .arena.is-oval[data-n="10"] .seat-0 { left: 50.0%; top: 86.2%; }
+  .arena.is-oval[data-n="10"] .seat-1 { left: 30.23%; top: 82.3%; }
+  .arena.is-oval[data-n="10"] .seat-2 { left: 11.65%; top: 67.49%; }
+  .arena.is-oval[data-n="10"] .seat-3 { left: 11.65%; top: 32.51%; }
+  .arena.is-oval[data-n="10"] .seat-4 { left: 30.23%; top: 17.7%; }
+  .arena.is-oval[data-n="10"] .seat-5 { left: 50.0%; top: 13.8%; }
+  .arena.is-oval[data-n="10"] .seat-6 { left: 69.77%; top: 17.7%; }
+  .arena.is-oval[data-n="10"] .seat-7 { left: 88.35%; top: 32.51%; }
+  .arena.is-oval[data-n="10"] .seat-8 { left: 88.35%; top: 67.49%; }
+  .arena.is-oval[data-n="10"] .seat-9 { left: 69.77%; top: 82.3%; }
+  .arena.is-oval[data-n="11"] .seat-0 { left: 50.0%; top: 86.2%; }
+  .arena.is-oval[data-n="11"] .seat-1 { left: 32.01%; top: 83.01%; }
+  .arena.is-oval[data-n="11"] .seat-2 { left: 14.77%; top: 71.51%; }
+  .arena.is-oval[data-n="11"] .seat-3 { left: 7.68%; top: 40.66%; }
+  .arena.is-oval[data-n="11"] .seat-4 { left: 23.21%; top: 21.36%; }
+  .arena.is-oval[data-n="11"] .seat-5 { left: 40.97%; top: 14.58%; }
+  .arena.is-oval[data-n="11"] .seat-6 { left: 59.03%; top: 14.58%; }
+  .arena.is-oval[data-n="11"] .seat-7 { left: 76.79%; top: 21.36%; }
+  .arena.is-oval[data-n="11"] .seat-8 { left: 92.32%; top: 40.66%; }
+  .arena.is-oval[data-n="11"] .seat-9 { left: 85.23%; top: 71.51%; }
+  .arena.is-oval[data-n="11"] .seat-10 { left: 67.99%; top: 83.01%; }
+  .arena.is-oval[data-n="12"] .seat-0 { left: 50.0%; top: 86.2%; }
+  .arena.is-oval[data-n="12"] .seat-1 { left: 33.51%; top: 83.54%; }
+  .arena.is-oval[data-n="12"] .seat-2 { left: 17.52%; top: 74.29%; }
+  .arena.is-oval[data-n="12"] .seat-3 { left: 6.2%; top: 50.0%; }
+  .arena.is-oval[data-n="12"] .seat-4 { left: 17.52%; top: 25.71%; }
+  .arena.is-oval[data-n="12"] .seat-5 { left: 33.51%; top: 16.46%; }
+  .arena.is-oval[data-n="12"] .seat-6 { left: 50.0%; top: 13.8%; }
+  .arena.is-oval[data-n="12"] .seat-7 { left: 66.49%; top: 16.46%; }
+  .arena.is-oval[data-n="12"] .seat-8 { left: 82.48%; top: 25.71%; }
+  .arena.is-oval[data-n="12"] .seat-9 { left: 93.8%; top: 50.0%; }
+  .arena.is-oval[data-n="12"] .seat-10 { left: 82.48%; top: 74.29%; }
+  .arena.is-oval[data-n="12"] .seat-11 { left: 66.49%; top: 83.54%; }
+}
+
+/* ---- Phone: 3 columns for cards and hand ---- */
+@media (max-width: 560px) {
+  .wrap { padding: 0 .75rem; }
+  .room-bar { padding: .4rem .5rem; gap: .4rem .6rem; }
+  .seats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: .55rem .4rem;
+  }
+  .slot {
+    width: 100%;
+    max-width: 5.4rem;
+    height: 5.8rem;
+  }
+  .slot.up .big-val {
+    font-size: 40px;
+  }
+  .slot.up .big-val.mid {
+    font-size: 24px;
+  }
+  .slot.up .big-val.long {
+    font-size: 14px;
+  }
+  .hand-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: .45rem .4rem;
+  }
+  .pc {
+    min-height: 5.6rem;
+  }
+  .pc .v {
+    font-size: 1.05rem;
+  }
+  .pc .n {
+    font-size: .68rem;
+  }
+}
+
+/* A phone or a narrow page: the own cards come right after the state of the round, the people below them */
+@media (max-width: 900px) {
+  .arena { display: contents; }
+  .table-center { order: 1; }
+  .hand-box { order: 2; }
+  .seats { order: 3; }
+  .watchers { order: 4; }
+  .seat-body { width: 100%; }
+  .slot { width: 100%; max-width: 5.6rem; }
+}
+
+/* What the cards mean */
+.means-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .9rem; }
+.means-list li { display: grid; grid-template-columns: 4rem minmax(0, 1fr); gap: .8rem; align-items: start; }
+.means-pic { display: grid; justify-items: center; gap: .1rem; }
+.means-pic b { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.means-pic .pic { width: 2.8rem; }
+
+/* After the reveal: stacks of the same cards on the table */
+.arena.is-result { display: grid; gap: 1.4rem; justify-items: center; padding: 1.4rem 1rem 1.6rem; background: var(--mat); border: 3px solid var(--mline); border-radius: 1.6rem; box-shadow: var(--shadow); }
+.arena.is-result .table-center { padding: 0; background: transparent; border: 0; }
+.arena.is-result .seats { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 1.4rem 1.8rem; }
+.arena.is-result .slot.empty { background: transparent; border-color: var(--onmat1); color: var(--onmat1); opacity: .75; }
+.pack { display: grid; justify-items: center; gap: .95rem; width: 6.2rem; min-width: 0; }
+.pack .slot { width: 5.2rem; max-width: none; height: 6.4rem; }
+.pile { display: block; border-radius: .65rem; margin: 0; }
+.pile { position: relative; }
+/* how many people gave this card */
+.pile-n { position: absolute; top: -.6rem; right: -.6rem; min-width: 1.6rem; height: 1.6rem; padding: 0 .35rem; display: grid; place-items: center; border: 2px solid var(--frame); border-radius: 1rem; background: #ffdd33; color: #16211f; font-weight: 800; font-size: .88rem; line-height: 1; }
+.stack-names { list-style: none; margin: .35rem 0 0; padding: 0; width: 100%; text-align: center; color: var(--onmat1); font-size: .95rem; line-height: 1.35; }
+.stack-names li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stack-names .me { font-weight: 800; }
+@media (max-width: 560px) { .arena.is-result .seats { gap: 1.2rem .7rem; } .pack { width: 5.6rem; } .pack .slot { width: 4.8rem; } }
+/* the button for the next round lies under the stacks; without it (everybody but the host) there is nothing here */
+.arena.is-result .table-center { order: 1; }
+.arena.is-result .table-center[hidden] { display: none; }
+.arena.is-result .seats { order: 0; }
+
+/* On a wide screen the stacks lie on the same table, which does not change, and the button of the host is below it */
+@media (min-width: 901px) {
+  .arena.is-oval.is-result { display: block; padding: 0; background: transparent; border: 0; box-shadow: none; }
+  .arena.is-oval.is-result .seats { display: grid; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 6.4rem); align-items: start; align-content: center; justify-content: center; gap: .4rem; inset: calc(50% - 122px) 15.5%; pointer-events: auto; }
+  .arena.is-oval.is-result .table-center { top: auto; bottom: 1.6rem; transform: translateX(-50%); }
+  .arena.is-oval.is-result .pack { width: 100%; }
+  .arena.is-oval.is-result .slot { width: 68px; height: 86px; }
+  .arena.is-oval.is-result .slot.up .big-val { font-size: 42px; }
+  .arena.is-oval.is-result .slot.up .big-val.mid { font-size: 26px; }
+  .arena.is-oval.is-result .slot.up .big-val.long { font-size: 14px; letter-spacing: -.02em; }
+  .arena.is-oval .table-top { transition: width .3s ease; }
+  /* many different cards: the table gets longer when the cards slide in, and they keep their size */
+  .arena.is-oval.is-long .table-top { width: 100%; transition: width .5s ease .95s; }
+  .arena.is-oval.is-long .seats { inset-inline: 3.5%; }
+  /* five names and a half: the cut one says that the list goes on */
+  .arena.is-oval.is-result .stack-names { max-height: 6.4em; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; box-sizing: border-box; margin-top: 0; font-size: .9rem; line-height: 1.25; }
+  .arena.is-oval.is-result .stack-names::-webkit-scrollbar { display: none; }
+  .arena.is-oval.is-result .stack-names.more { -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
+}
+/* the buttons of the host stay out of the way of the cards */
+.btn.act { min-height: 2.75rem; padding: .3rem 1rem .45rem; font-size: .98rem; }
+/* the own cards rest after the reveal */
+.hand-box.rest .pc { cursor: default; }
+.hand-box.rest .pc:not(.selected) { opacity: .5; }
+@media (max-width: 900px) { .hand-box.rest { display: none; } }
+
+/* The cards on their way from the seats to the stacks */
+.arena.in-flight .pack, .arena.in-flight .table-center { visibility: hidden; }
+.arena:not(.in-flight) .stack-names { animation: rm-in .25s ease-out; }
+@keyframes rm-in { from { opacity: 0; } }
+.fly-layer { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 20; pointer-events: none; }
+.fly { position: absolute; perspective: 600px; }
+.fly-in { position: absolute; inset: 0; transform-style: preserve-3d; }
+.fly-in .slot { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.fly-in .fly-face { transform: rotateY(180deg); }
+.fly-name { position: absolute; left: 50%; top: calc(100% + .4rem); transform: translateX(-50%); max-width: 6.2rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; font-size: .9rem; line-height: 1.2; color: var(--ink); }
+.fly-name.above { top: auto; bottom: calc(100% + .25rem); }
+@media (prefers-reduced-motion: reduce) { .arena .table-top { transition: none !important; } .arena .stack-names { animation: none !important; } }
+
+/* The code of the room */
+.big-code { font-size: 2.6rem; font-weight: 800; line-height: 1.1; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
+dialog.code { max-width: 26rem; }
+dialog.code .body { display: grid; justify-items: center; gap: .8rem; text-align: center; }
+.qr { width: min(18rem, 100%); height: auto; border-radius: .5rem; border: 2px solid var(--line); }
+.code-row { display: flex; gap: .6rem; align-items: stretch; }
+.code-in { flex: 1; min-width: 0; font-size: 1.4rem; font-weight: 700; letter-spacing: .08em; font-variant-numeric: tabular-nums; }

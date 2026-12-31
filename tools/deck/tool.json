@@ -1,0 +1,13 @@
+{
+  "id": "deck",
+  "file": "deck.html",
+  "version": "1.0.1",
+  "date": "2026-12-31",
+  "title": "Handy Deck",
+  "description": "Cards for judging together how complex a task is: pick one, hold up your phone, turn it over together. Works on your device, without the internet.",
+  "note": "No code, texts or pictures from other projects are used. The drawings on the cards were made for this tool.",
+  "icon": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='4.5' y='6.5' width='14' height='20' rx='2.5' transform='rotate(-13 11.5 26.5)' fill='#38b0a8' stroke='#0e2b20' stroke-width='2.5'/><rect x='12.5' y='5.5' width='15' height='21' rx='2.5' transform='rotate(8 20 26.5)' fill='#ffdc2e' stroke='#0e2b20' stroke-width='2.5'/><path d='M17 12.6v.2M23 13.4v.2' stroke='#0e2b20' stroke-width='2.6' stroke-linecap='round'/><path d='M15.6 18.2q3.6 3.4 7.6 1' fill='none' stroke='#0e2b20' stroke-width='2' stroke-linecap='round'/></svg>",
+  "urls": [
+    "https://handytools.it/room/#"
+  ]
+}

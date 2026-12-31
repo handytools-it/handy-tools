@@ -1,0 +1,65 @@
+{
+  "id": "pdf",
+  "file": "pdf.html",
+  "version": "1.0.1",
+  "date": "2026-12-31",
+  "title": "Handy PDF",
+  "description": "Joins and splits PDF files, puts pages in a new order, turns and removes them. The files stay on your device.",
+  "note": "Two libraries from other projects are inside, almost unchanged (the list in the licence block says what was changed): PDF.js (Apache-2.0) draws the page previews, pdf-lib (MIT) copies the pages. Their notices and licences follow the AGPL text in the block \"licence\".",
+  "icon": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='3.5' y='3.5' width='15' height='20' rx='2' fill='#38b0a8' stroke='#0e2b20' stroke-width='2.5'/><rect x='13.5' y='8.5' width='15' height='20' rx='2' fill='#ffdc2e' stroke='#0e2b20' stroke-width='2.5'/><path d='M17 18.5h8' fill='none' stroke='#0e2b20' stroke-width='2' stroke-dasharray='2 2'/></svg>",
+  "csp": {
+    "script": "'wasm-unsafe-eval'",
+    "worker": "blob:"
+  },
+  "allow": [
+    "\\bWorker\\s*\\("
+  ],
+  "urls": [
+    "https://github.com/mozilla/pdf.js",
+    "https://github.com/Hopding/pdf-lib"
+  ],
+  "libs": [
+    {
+      "file": "vendor/pdf-lib.js",
+      "what": "pdf-lib 1.17.1, MIT License, readable version; the unused tables of letter widths were taken out"
+    },
+    {
+      "file": "vendor/pdf.mjs",
+      "module": "pdfjsLib",
+      "what": "PDF.js 6.5.438 (legacy build), Apache License 2.0, Mozilla Foundation and contributors. Unchanged except: the first and the last line, the line with the exports, and import.meta.url in two lines used only under Node.js. These changes make it a plain script"
+    }
+  ],
+  "blocks": [
+    {
+      "id": "pdfworker",
+      "file": "vendor/pdf.worker.mjs"
+    },
+    {
+      "id": "wasm-openjpeg",
+      "file": "vendor/openjpeg.wasm",
+      "base64": true
+    },
+    {
+      "id": "wasm-jbig2",
+      "file": "vendor/jbig2.wasm",
+      "base64": true
+    }
+  ],
+  "notices": [
+    "vendor/NOTICES.txt",
+    "vendor/licences/Apache-2.0.txt",
+    "vendor/licences/LICENSE_CORE-JS",
+    "vendor/licences/LICENSE_BROTLI",
+    "vendor/licences/LICENSE_PDFJS_QCMS",
+    "vendor/licences/LICENSE_QCMS",
+    "vendor/licences/LICENSE_PDFJS_OPENJPEG",
+    "vendor/licences/LICENSE_OPENJPEG",
+    "vendor/licences/LICENSE_PDFJS_JBIG2",
+    "vendor/licences/LICENSE_JBIG2",
+    "vendor/licences/LICENSE_PDF-LIB",
+    "vendor/licences/LICENSE_STANDARD-FONTS",
+    "vendor/licences/LICENSE_UPNG",
+    "vendor/licences/LICENSE_PAKO",
+    "vendor/licences/LICENSE_PAKO_ZLIB"
+  ]
+}

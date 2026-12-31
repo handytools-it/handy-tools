@@ -1,0 +1,102 @@
+
+/* ---- Handy Deck: cards for estimating in a team ---- */
+.views { margin-bottom: 1rem; }
+.two { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 1.2rem; align-items: start; }
+.stage, .side, .one { display: grid; gap: .9rem; }
+.one { max-width: 42rem; margin: 0 auto; }
+
+/* The cards. A card is paper in both looks, light and dark, like a card on a table. */
+.deckgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.2rem, 1fr)); gap: .8rem .7rem; }
+.pc { display: grid; grid-template-rows: auto 1fr auto; justify-items: center; align-items: center; gap: .1rem; aspect-ratio: 5 / 7; min-width: 0; padding: .4rem .35rem .5rem; background: #fdfdfb; color: #16231f; border: 2.5px solid var(--frame); border-radius: .7rem; box-shadow: 0 .25rem 0 var(--frame); text-align: center; }
+@media (hover: hover) { .pc:hover { background: #fff8d2; } }
+.pc:active { transform: translateY(.15rem); box-shadow: 0 .1rem 0 var(--frame); }
+.pc .v { justify-self: start; padding-left: .2rem; font-weight: 800; font-size: 1.35rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.pc .v.long { font-size: 1rem; line-height: 1.5; }
+.pc .n { font-size: .8rem; font-weight: 700; line-height: 1.15; }
+.pic { display: block; width: 76%; height: auto; min-height: 0; }
+img.pic { aspect-ratio: 1; object-fit: contain; }
+
+/* What the cards mean */
+.meanings { list-style: none; padding: 0; display: grid; gap: .7rem; }
+.meanings li { display: grid; grid-template-columns: 3.4rem minmax(0, 1fr); gap: .7rem; align-items: start; }
+.meanings .th { position: relative; display: block; }
+.meanings .pic { width: 100%; }
+.meanings .th b { position: absolute; right: -.3rem; bottom: -.2rem; min-width: 1.5rem; padding: 0 .3rem; background: var(--ink); color: var(--card); border-radius: .5rem; font-size: .8rem; line-height: 1.5; text-align: center; font-variant-numeric: tabular-nums; }
+.meanings p { color: var(--mute); font-size: .95rem; }
+
+/* The card held up: the whole screen, on the green mat */
+dialog.show { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 1rem; border: 0; overflow: hidden; background-color: var(--mat); color: var(--onmat); background-image: linear-gradient(var(--mline) 1px, transparent 1px), linear-gradient(90deg, var(--mline) 1px, transparent 1px); background-size: 3rem 3rem; }
+dialog.show[open] { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto auto; gap: .7rem; justify-items: center; align-items: center; }
+dialog.show::backdrop { background: var(--mat); }
+dialog.show :focus-visible { outline-color: var(--yellow); }
+.held { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-items: center; width: min(100vw - 2rem, (100vh - 10.5rem) * 5 / 7, 31rem); width: min(100vw - 2rem, (100dvh - 10.5rem) * 5 / 7, 31rem); aspect-ratio: 5 / 7; min-height: 0; padding: 1rem; border: 4px solid var(--edge); border-radius: 1.4rem; box-shadow: 0 .5rem 0 var(--edge), 0 1.2rem 2rem rgba(0, 0, 0, .35); text-align: center; animation: dk-turn .28s ease-out; }
+@keyframes dk-turn { from { transform: scaleX(.04); } }
+.held.down { background-color: var(--yellow); color: var(--onyellow); background-image: repeating-linear-gradient(135deg, transparent 0 1.1rem, var(--fold) 1.1rem 1.25rem); }
+.held.down b { display: grid; place-items: center; width: 46%; aspect-ratio: 1; background: #fdfdfb; border: 4px solid var(--edge); border-radius: 50%; }
+.held.down svg { width: 62%; height: auto; }
+.held.up { grid-template-rows: auto minmax(0, 1fr) auto auto; gap: .3rem; background: #fdfdfb; color: #16231f; }
+.held .bv { font-weight: 800; font-size: min(38vw, 24vh, 13rem); line-height: .95; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.held .bv.long { font-size: min(21vw, 14vh, 7.5rem); line-height: 1.2; letter-spacing: -.01em; }
+.held .pic { width: auto; height: 100%; max-width: 78%; max-height: 100%; aspect-ratio: 1; }
+.held .bn { font-weight: 800; font-size: 1.5rem; line-height: 1.15; }
+.held .bd { font-size: 1rem; line-height: 1.3; color: #50605a; max-width: 24rem; }
+.show .tip { min-height: 1.5em; text-align: center; font-weight: 600; }
+.show .btn.quiet { color: var(--onmat1); }
+.show .btn.quiet:hover { background: var(--mat2); }
+/* A phone held sideways: the card on the left, the rest beside it, the description gives way to the value */
+@media (max-height: 520px) and (orientation: landscape) {
+  dialog.show[open] { grid-template-columns: auto minmax(0, 20rem); grid-template-rows: minmax(0, 1fr) auto; column-gap: 1.6rem; justify-content: center; }
+  .held { grid-row: 1 / 3; width: min(60vw, (100vh - 3.2rem) * 5 / 7); width: min(60vw, (100dvh - 3.2rem) * 5 / 7); padding: .6rem; border-radius: 1rem; }
+  .held .bv { font-size: 30vh; }
+  .held .bv.long { font-size: 13vh; }
+  .held .bn { font-size: 1.1rem; }
+  .held .bd { display: none; }
+  .show .tip { align-self: end; }
+}
+
+/* Warm-up */
+.qn { color: var(--mute); font-size: .95rem; font-variant-numeric: tabular-nums; }
+.range { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; }
+.unit { color: var(--mute); font-weight: 400; }
+.told { display: grid; gap: .25rem; }
+.told b { font-size: 1.15rem; }
+.score { font-size: 3rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.score small { display: block; margin-top: .35rem; font-size: 1.05rem; font-weight: 600; color: var(--mute); }
+.answers { list-style: none; padding: 0; display: grid; gap: .45rem; }
+.answers li { display: grid; grid-template-columns: 1.4rem minmax(0, 1fr); gap: .4rem; }
+.answers i { font-style: normal; font-weight: 800; }
+.answers .in0 { color: var(--red); }
+.answers .in1 { color: var(--ok); }
+.answers small { display: block; color: var(--mute); font-size: .9rem; }
+
+/* Good to know */
+.fact { display: grid; gap: .5rem; min-height: 13rem; align-content: start; }
+.fact .tag { color: var(--mute); font-size: .9rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.fact h2 { font-size: 1.5rem; }
+.fact p { font-size: 1.1rem; }
+.nav { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.nav .qn { margin-left: auto; }
+
+/* Cards on paper: only for the printer */
+.sheet { display: none; }
+@media print {
+  @page { size: A4; margin: 12mm; }
+  .top, .ruler, .foot, .toast, .views, .cardsBox, .warmBox, .factsBox, dialog { display: none !important; }
+  .page { display: block; min-height: 0; background: #fff; }
+  main { padding: 0; }
+  .wrap { max-width: none; padding: 0; }
+  .sheet { display: grid; grid-template-columns: repeat(2, 88mm); gap: 6mm; justify-content: center; }
+  .pcard { display: grid; grid-template-rows: 66mm auto 1fr; width: 88mm; height: 126mm; overflow: hidden; background: #fff; color: #000; border: .5mm solid #000; border-radius: 3mm; break-inside: avoid; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .pcard .ptop { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; justify-items: center; padding: 4mm; }
+  .pcard .pic { width: auto; height: 52mm; max-width: 100%; }
+  .pcard .pv { font-weight: 800; font-size: 28mm; line-height: 1; letter-spacing: -.03em; }
+  .pcard .pv.long { font-size: 9mm; letter-spacing: 0; }
+  .pcard h3 { padding: 2.5mm 4mm; background: #000; color: #fff; font-size: 5mm; text-align: center; }
+  .pcard p { padding: 5mm 6mm; font-size: 5mm; line-height: 1.4; }
+}
+
+@media (max-width: 760px) {
+  .two { grid-template-columns: minmax(0, 1fr); }
+  .deckgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem .5rem; }
+  .pc .n { font-size: .75rem; }
+}

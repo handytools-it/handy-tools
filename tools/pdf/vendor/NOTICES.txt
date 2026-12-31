@@ -1,0 +1,79 @@
+
+================================================================================
+PARTS FROM OTHER PROJECTS IN THIS FILE
+================================================================================
+
+Handy PDF as a whole is offered under the GNU Affero General Public License,
+version 3 or later (text above). The parts listed here were written by others.
+They are in this file as their authors published them and keep their own
+licences. Each of these licences allows using the part inside a program under
+the AGPL. The notices and licence texts follow this list.
+
+1. PDF.js 6.5.438 ("legacy" build of the package pdfjs-dist)
+   Copyright Mozilla Foundation and contributors. Apache License, Version 2.0.
+   Source code: https://github.com/mozilla/pdf.js
+   Used for: drawing the small previews of pages. It never writes a file.
+   In this file: the display part (in the block "app", turned into a plain
+   script: the first and the last line were added, the line with the exports
+   was replaced, and "import.meta.url" in two lines that run only under Node.js
+   was replaced with an empty text; nothing else was changed) and the worker
+   part (block "pdfworker", unchanged in the file; when the tool starts it,
+   the line with the export is dropped and "import.meta.url" is read as
+   "self.location.href", so that it runs as a plain script).
+   Not included on purpose: the fonts and character maps that come with PDF.js
+   (Liberation, Foxit, Adobe CMaps), the colour profiles, the scripting sandbox.
+
+   The "legacy" build carries parts of core-js 3.51.0 (polyfills).
+   Its notice, as written in the code:
+     (c) 2013-2025 Denis Pushkarev (zloirock.ru), 2025-2026 CoreJS Company (core-js.io).
+     license: https://github.com/zloirock/core-js/blob/v3.51.0/LICENSE
+   Text below: "core-js".
+
+   Also inside the worker part of PDF.js, as Mozilla published it:
+     - the Brotli decoder, Copyright (c) 2009, 2010, 2013-2016 by the Brotli
+       Authors, MIT License, text "Brotli" below,
+     - the connecting code of qcms (colour management), Copyright (C)
+       Mozilla Corporation and Marti Maria, MIT License, texts below. The qcms
+       program itself is not in this file,
+     - tables of glyph names and of letter widths. They are lists of numbers
+       and names that PDF.js uses to place text; no font is in this file.
+
+2. OpenJPEG decoder, built by Mozilla for PDF.js (block "wasm-openjpeg")
+   Decodes JPEG 2000 pictures for the previews. BSD 2-Clause License.
+   Source code of the build: https://github.com/mozilla/pdf.js.openjpeg (the version
+   used by PDF.js 6.5.438); of the decoder: https://github.com/uclouvain/openjpeg
+   Texts below: "PDF.js OpenJPEG build" and "OpenJPEG".
+
+3. JBIG2 decoder from PDFium, built by Mozilla for PDF.js (block "wasm-jbig2")
+   Decodes JBIG2 pictures (black and white scans) for the previews.
+   BSD 3-Clause License and Apache License 2.0.
+   Source code of the build: https://github.com/mozilla/pdf.js.jbig2 (the version
+   used by PDF.js 6.5.438); of the decoder: https://pdfium.googlesource.com/pdfium
+   Texts below: "PDF.js JBIG2 build" and "PDFium".
+
+4. pdf-lib 1.17.1
+   Copyright (c) 2019 Andrew Dillon. MIT License, text below.
+   Source code: https://github.com/Hopding/pdf-lib
+   Used for: reading PDF files and copying pages into a new file.
+   In this file: the readable version from the npm package (dist/pdf-lib.js).
+   One change: the 14 tables with the widths of letters in the standard fonts
+   were taken out, because the tool does not use them.
+   pdf-lib carries smaller parts inside, with their notices kept in the code:
+     - tslib, Copyright (c) Microsoft Corporation, Apache License 2.0,
+     - pako 1.x, a port of zlib, MIT License and zlib License, texts below,
+     - @pdf-lib/standard-fonts, Copyright (c) 2018 Andrew Dillon, and
+       @pdf-lib/upng, Copyright (c) 2017 Photopea, MIT License, texts below,
+     - stream readers from PDF.js, Copyright 2012 Mozilla Foundation, one of
+       them after XPDF, Copyright 1996-2003 Glyph & Cog, LLC, made available
+       under the Apache License 2.0,
+     - parts of base64-arraybuffer, Copyright (c) 2012 Niklas von Hertzen, and
+       of PDFKit, Copyright (c) 2014 Devon Govett. Both are under the MIT
+       License: the same terms as in the text "pdf-lib" below.
+
+--------------------------------------------------------------------------------
+The texts below, in this order:
+  Apache License 2.0 (PDF.js, tslib) · core-js · Brotli · PDF.js qcms build · qcms ·
+  PDF.js OpenJPEG build ·
+  OpenJPEG · PDF.js JBIG2 build · PDFium (JBIG2 decoder) · pdf-lib ·
+  @pdf-lib/standard-fonts · @pdf-lib/upng · pako · zlib (in pako)
+--------------------------------------------------------------------------------

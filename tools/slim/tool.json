@@ -1,0 +1,70 @@
+{
+  "id": "slim",
+  "file": "slim.html",
+  "version": "1.0.1",
+  "date": "2026-12-31",
+  "title": "Handy Slim",
+  "description": "Makes PDF files smaller and keeps their text, links and form fields. The files stay on your device.",
+  "note": "Two libraries from other projects are inside, almost unchanged (the list in the licence block says what was changed): PDF.js (Apache-2.0) draws the pages for the comparison, pdf-lib (MIT) reads and writes the file. Their notices and licences follow the AGPL text in the block \"licence\".",
+  "icon": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='2.5' y='3.5' width='18' height='25' rx='2' fill='#38b0a8' stroke='#0e2b20' stroke-width='2.5'/><rect x='17.5' y='11.5' width='12' height='17' rx='2' fill='#ffdc2e' stroke='#0e2b20' stroke-width='2.5'/><path d='M6.5 9.5h7M6.5 14h7' fill='none' stroke='#0e2b20' stroke-width='2' stroke-linecap='round'/></svg>",
+  "csp": {
+    "script": "'wasm-unsafe-eval'",
+    "worker": "blob:"
+  },
+  "allow": [
+    "\\bWorker\\s*\\("
+  ],
+  "urls": [
+    "https://github.com/mozilla/pdf.js",
+    "https://github.com/Hopding/pdf-lib"
+  ],
+  "parts": [
+    "zip.js",
+    "jpeg.js",
+    "pdfcore.js"
+  ],
+  "libs": [
+    {
+      "file": "../pdf/vendor/pdf-lib.js",
+      "what": "pdf-lib 1.17.1, MIT License, readable version; the unused tables of letter widths were taken out"
+    },
+    {
+      "file": "../pdf/vendor/pdf.mjs",
+      "module": "pdfjsLib",
+      "what": "PDF.js 6.5.438 (legacy build), Apache License 2.0, Mozilla Foundation and contributors. Unchanged except: the first and the last line, the line with the exports, and import.meta.url in two lines used only under Node.js. These changes make it a plain script"
+    }
+  ],
+  "blocks": [
+    {
+      "id": "pdfworker",
+      "file": "../pdf/vendor/pdf.worker.mjs"
+    },
+    {
+      "id": "wasm-openjpeg",
+      "file": "../pdf/vendor/openjpeg.wasm",
+      "base64": true
+    },
+    {
+      "id": "wasm-jbig2",
+      "file": "../pdf/vendor/jbig2.wasm",
+      "base64": true
+    }
+  ],
+  "notices": [
+    "NOTICES.txt",
+    "../pdf/vendor/licences/Apache-2.0.txt",
+    "../pdf/vendor/licences/LICENSE_CORE-JS",
+    "../pdf/vendor/licences/LICENSE_BROTLI",
+    "../pdf/vendor/licences/LICENSE_PDFJS_QCMS",
+    "../pdf/vendor/licences/LICENSE_QCMS",
+    "../pdf/vendor/licences/LICENSE_PDFJS_OPENJPEG",
+    "../pdf/vendor/licences/LICENSE_OPENJPEG",
+    "../pdf/vendor/licences/LICENSE_PDFJS_JBIG2",
+    "../pdf/vendor/licences/LICENSE_JBIG2",
+    "../pdf/vendor/licences/LICENSE_PDF-LIB",
+    "../pdf/vendor/licences/LICENSE_STANDARD-FONTS",
+    "../pdf/vendor/licences/LICENSE_UPNG",
+    "../pdf/vendor/licences/LICENSE_PAKO",
+    "../pdf/vendor/licences/LICENSE_PAKO_ZLIB"
+  ]
+}

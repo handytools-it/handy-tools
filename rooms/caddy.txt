@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Add inside the { ... } block of your site in the Caddyfile,
+# before file_server.
+
+redir /room /room/ permanent
+
+handle /room/* {
+	reverse_proxy handy-rooms:3040 {
+		flush_interval -1
+		header_up -Cookie
+	}
+}

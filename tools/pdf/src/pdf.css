@@ -1,0 +1,80 @@
+
+/* ---- Handy PDF: pages in a new order ---- */
+.zone.over { outline: 4px dashed var(--teal); outline-offset: 4px; border-radius: .8rem; }
+.start { display: grid; gap: .9rem; justify-items: center; text-align: center; padding: 2.6rem 1rem; }
+.start .msg { text-align: left; justify-self: stretch; }
+.lead { font-size: 1.35rem; font-weight: 700; line-height: 1.2; }
+.desk { display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); gap: 1.2rem; align-items: start; }
+.board, .side, .box, .tools { display: grid; gap: .8rem; }
+.side { gap: 1.2rem; }
+.tools { gap: .5rem; }
+.count { font-weight: 700; margin-right: .4rem; font-variant-numeric: tabular-nums; }
+.pickrow { gap: .2rem 1.1rem; }
+.rangerow .lab { margin: 0; flex-basis: 100%; }
+.rangerow .in { flex: 1 1 9rem; width: auto; max-width: 16rem; }
+.actrow { gap: .4rem; }
+.act { padding-left: .7rem; padding-right: .8rem; }
+.btn[aria-pressed=true] { background: var(--yellow); color: var(--onyellow); border-color: var(--edge); }
+.msg ul { margin: .2rem 0 0; padding-left: 1.1rem; display: grid; gap: .2rem; }
+.msg b { overflow-wrap: anywhere; }
+
+/* the pages: a sheet of small pictures that scrolls on its own, so the buttons stay in sight */
+.pages { position: relative; list-style: none; margin: 0; padding: .6rem; display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--tile, 8.2rem), 1fr)); gap: .7rem; align-content: start; max-height: min(74vh, 46rem); min-height: 12rem; overflow-y: auto; overscroll-behavior: contain; background: var(--soft); border: 1px solid var(--line); border-radius: .5rem; }
+.pages.big { --tile: 15rem; }
+.pages.dragging { cursor: grabbing; }
+.pg { position: relative; display: grid; align-content: start; background: var(--card); border: 2px solid var(--line); border-radius: .5rem; -webkit-user-select: none; user-select: none; }
+.pg.sel { border-color: var(--link); box-shadow: 0 0 0 2px var(--link); }
+.pg.moving { opacity: .35; }
+.pg.cutafter { border-right: 5px dashed var(--red); }
+.pgtop { position: relative; }
+.face { display: grid; gap: .1rem; padding: .4rem .4rem 0; cursor: pointer; }
+.sheet { position: relative; display: block; aspect-ratio: 1; min-width: 0; overflow: hidden; border-radius: .3rem; background: var(--soft); }
+.sheet img { position: absolute; inset: 0; margin: auto; display: block; max-width: 100%; max-height: 100%; background: #fff; box-shadow: 0 0 0 1px var(--rim); transition: transform .15s; -webkit-user-drag: none; }
+.wait { position: absolute; inset: 0; display: grid; place-items: center; color: var(--mute); font-size: .85rem; text-align: center; padding: 0 .3rem; }
+.cap { display: flex; align-items: center; gap: .35rem; min-width: 0; min-height: 2.75rem; padding-right: 2.5rem; font-size: .9rem; line-height: 1.3; }
+.no { font-weight: 700; font-variant-numeric: tabular-nums; }
+.tag { flex: none; display: inline-block; min-width: 1.45rem; padding: 0 .3rem; border: 1.5px solid #0e2b20; border-radius: .3rem; color: #0e2b20; font-weight: 700; font-size: .8rem; line-height: 1.35; text-align: center; }
+.part { margin-left: auto; font-weight: 700; white-space: nowrap; }
+.pick { flex: none; width: 1.35rem; height: 1.35rem; margin: 0 .05rem; accent-color: var(--link); cursor: pointer; }
+.grip { position: absolute; right: 0; bottom: 0; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; color: var(--mute); cursor: grab; touch-action: none; }
+.cut { display: flex; align-items: center; justify-content: center; gap: .3rem; min-height: 2.75rem; margin: 0 .4rem .4rem; padding: .2rem .4rem; background: transparent; color: var(--ink); border: 1.5px dashed var(--rim); border-radius: .4rem; font-size: .9rem; line-height: 1.2; }
+.cut[aria-pressed=true] { background: var(--badbg); color: var(--red); border: 2px dashed var(--red); font-weight: 700; }
+.mark { position: absolute; width: 4px; padding: 0; background: var(--link); border-radius: 2px; pointer-events: none; }
+
+/* files and saving */
+.files { list-style: none; margin: 0; padding: 0; display: grid; }
+.file { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .1rem .6rem; align-items: center; padding: .45rem 0; border-top: 1px solid var(--line); }
+.file:last-child { border-bottom: 1px solid var(--line); }
+.fmain { display: grid; min-width: 0; }
+.fname { overflow-wrap: anywhere; line-height: 1.25; }
+.notes { grid-column: 1 / -1; list-style: none; margin: .2rem 0 0; padding: 0; display: grid; gap: .3rem; font-size: .93rem; line-height: 1.4; }
+.notes li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .45rem; padding: .35rem .5rem; background: var(--soft); border-radius: .35rem; }
+.notes li.strong { background: var(--badbg); }
+.notes li.strong svg { color: var(--red); }
+.notes svg { margin-top: .1rem; }
+.num { max-width: 8rem; }
+.sum { font-weight: 700; }
+.busy { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem .8rem; align-items: start; }
+.busy progress { grid-column: 1 / -1; }
+.busy .hint { min-height: 2.9em; overflow-wrap: anywhere; }
+.said:empty { display: none; }
+.lost { border-top: 1px solid var(--line); padding-top: .3rem; font-size: .95rem; }
+.lost summary { min-height: 2.75rem; display: flex; align-items: center; gap: .4rem; cursor: pointer; color: var(--link); text-decoration: underline; text-underline-offset: .18em; }
+.lost summary::before { content: '+'; display: inline-block; width: 1rem; font-weight: 700; text-decoration: none; }
+.lost[open] summary::before { content: '−'; }
+.lost summary::-webkit-details-marker { display: none; }
+.lost summary { list-style: none; }
+.lost p { margin-top: .5rem; }
+.lost ul { margin: .3rem 0 0; padding-left: 1.2rem; display: grid; gap: .25rem; }
+
+@media (prefers-reduced-motion: reduce) { .sheet img { transition: none; } }
+@media (max-width: 860px) {
+  .desk { grid-template-columns: minmax(0, 1fr); }
+  .pages { max-height: 66vh; }
+}
+@media (max-width: 560px) {
+  .act .t { display: none; }
+  .act { min-width: 2.9rem; padding-left: .5rem; padding-right: .5rem; }
+  .pages { --tile: 8.6rem; padding: .45rem; gap: .5rem; }
+  .pages.big { --tile: 14rem; }
+}

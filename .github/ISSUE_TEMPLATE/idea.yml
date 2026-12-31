@@ -1,0 +1,8 @@
+name: An idea
+description: What simple task should be easier?
+body:
+  - type: textarea
+    attributes: { label: What are you trying to do?, description: "The situation matters more than the button." }
+    validations: { required: true }
+  - type: textarea
+    attributes: { label: How do you do it today? }

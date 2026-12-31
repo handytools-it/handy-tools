@@ -1,0 +1,48 @@
+{
+  "id": "fill",
+  "file": "fill.html",
+  "version": "1.0.1",
+  "date": "2026-12-31",
+  "title": "Handy Fill",
+  "description": "A Word or PDF template and a spreadsheet give one document for each row, as Word or PDF files. The files stay on your device.",
+  "icon": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='5.5' y='3.5' width='21' height='25' rx='2.5' fill='#38b0a8' stroke='#0e2b20' stroke-width='2.5'/><path d='M10 10h12' fill='none' stroke='#0e2b20' stroke-width='2' stroke-linecap='round'/><rect x='9.5' y='15.5' width='13' height='7' rx='1.5' fill='#ffdc2e' stroke='#0e2b20' stroke-width='2.5'/></svg>",
+  "urls": [
+    "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+    "http://schemas.openxmlformats.org/officeDocument/2006/relationships",
+    "http://schemas.openxmlformats.org/officeDocument/2006/relationships/",
+    "http://schemas.openxmlformats.org/package/2006/content-types",
+    "http://schemas.openxmlformats.org/package/2006/relationships",
+    "http://schemas.openxmlformats.org/spreadsheetml/2006/main",
+    "https://github.com/Hopding/pdf-lib"
+  ],
+  "urlsNote": "These addresses are names of data formats (XML namespaces). They are written into the sample files the tool makes. The tool never opens them.",
+  "parts": [
+    "zip.js",
+    "pdfcore.js",
+    "ttf.js",
+    "docpdf.js"
+  ],
+  "note": "One library from another project is inside: pdf-lib (MIT) writes the PDF files. Four families of open fonts (SIL OFL 1.1) are inside too, cut down and renamed. Their notices and licences follow the AGPL text in the block \"licence\".",
+  "libs": [
+    {
+      "file": "../pdf/vendor/pdf-lib.js",
+      "what": "pdf-lib 1.17.1, MIT License, readable version; the unused tables of letter widths were taken out"
+    }
+  ],
+  "blocks": [
+    {
+      "id": "fonts",
+      "file": "fonts/fonts.txt"
+    }
+  ],
+  "notices": [
+    "fonts/NOTICES.txt",
+    "fonts/OFL-1.1.txt",
+    "../pdf/vendor/licences/Apache-2.0.txt",
+    "../pdf/vendor/licences/LICENSE_PDF-LIB",
+    "../pdf/vendor/licences/LICENSE_STANDARD-FONTS",
+    "../pdf/vendor/licences/LICENSE_UPNG",
+    "../pdf/vendor/licences/LICENSE_PAKO",
+    "../pdf/vendor/licences/LICENSE_PAKO_ZLIB"
+  ]
+}

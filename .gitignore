@@ -1,0 +1,7 @@
+node_modules/
+.DS_Store
+/tools/*/*.html
+/tools/test/tmp/
+/tools/test/shots/
+/rooms/dist/
+/rooms/shots/
