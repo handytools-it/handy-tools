@@ -20,7 +20,9 @@ the AGPL. The notices and licence texts follow this list.
    was replaced with an empty text; nothing else was changed) and the worker
    part (block "pdfworker", unchanged in the file; when the tool starts it,
    the line with the export is dropped and "import.meta.url" is read as
-   "self.location.href", so that it runs as a plain script).
+   "self.location.href", so that it runs as a plain script. For page export,
+   warn() also sends image warnings to the tool, and stream errors are reported
+   before sink.error(), so a partly drawn page can be kept untouched).
    Not included on purpose: the fonts and character maps that come with PDF.js
    (Liberation, Foxit, Adobe CMaps), the colour profiles, the scripting sandbox.
 

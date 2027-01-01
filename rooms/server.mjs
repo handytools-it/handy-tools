@@ -745,25 +745,24 @@ export async function start(options = {}) {
 
   /** Six digits, easy to type on a phone, lead to the room. Wrong ones are counted, so nobody can look for rooms by trying numbers. */
   async function handleFindRoom(req, res) {
-    const nowMs = now();
     const ipHash = clientIpHash(req, trustProxy, hmacKey);
-    const misses = (codeMisses.get(ipHash) || []).filter((t) => t > nowMs - limits.ipWindowMs);
-    if (misses.length >= limits.maxWrongCodesPerIpPerHour) {
-      sendJson(res, 429, { error: 'too_many_attempts' });
-      return;
-    }
     const parsed = await readJsonBody(req, limits.maxBodyBytes, limits.bodyTimeoutMs);
     if (parsed.error) {
       sendJson(res, parsed.error, { error: parsed.code }, {}, Boolean(parsed.closeConn));
       return;
     }
+    // Reading the body can wait; checking and counting the attempt must stay together.
+    if (!consumeSlidingLimit(codeMisses, ipHash, limits.maxWrongCodesPerIpPerHour, limits.ipWindowMs, now())) {
+      sendJson(res, 429, { error: 'too_many_attempts' });
+      return;
+    }
     const code = typeof parsed.data.code === 'string' && /^\d{6}$/.test(parsed.data.code) ? parsed.data.code : null;
     const room = code === null ? undefined : rooms.get(codes.get(code));
-    if (!room || !checkRoom(room, nowMs)) {
-      consumeSlidingLimit(codeMisses, ipHash, limits.maxWrongCodesPerIpPerHour, limits.ipWindowMs, nowMs);
+    if (!room || !checkRoom(room, now())) {
       sendJson(res, 404, { error: 'no_such_code' });
       return;
     }
+    codeMisses.get(ipHash).pop(); // a good code gives its attempt back; no await since it was counted
     sendJson(res, 200, { roomId: room.id });
   }
 

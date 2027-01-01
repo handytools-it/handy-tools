@@ -9,7 +9,7 @@
    is checked against the real size of the archive.
    --------------------------------------------------------------------------- */
 
-var ZIP_MOST = { files: 20000, one: 400e6 };
+var ZIP_MOST = { files: 20000, one: 400e6, total: 800e6 };
 
 /** An error with a short code. The tool turns the code into a sentence. */
 function zerr(code) { var e = new Error(code); e.code = code; return e; }
@@ -27,7 +27,9 @@ function le(n, bytes) { var a = []; for (var i = 0; i < bytes; i++) a.push((n >>
 function joinBytes(parts, total) { var out = new Uint8Array(total), at = 0; for (var i = 0; i < parts.length; i++) { out.set(parts[i], at); at += parts[i].length; } return out; }
 
 /** Sends bytes through one of the browser's own packers or unpackers. Stops with an error when more than `most` bytes come out. */
-async function pump(kind, pack, bytes, most) {
+async function pump(kind, pack, bytes, most, expected) {
+  if (pack && most === 0) most = undefined; // existing packers use zero for no cap; unpacking always has a cap
+  if (!pack) most = Math.min(most == null ? ZIP_MOST.one : most, ZIP_MOST.one);
   var stream;
   try { stream = pack ? new CompressionStream(kind) : new DecompressionStream(kind); } catch (e) { throw zerr('old'); }
   var quiet = function () {};
@@ -39,7 +41,10 @@ async function pump(kind, pack, bytes, most) {
       var c = await r.read();
       if (c.done) break;
       n += c.value.length;
-      if (most && n > most) { r.cancel().catch(quiet); throw zerr('bomb'); }
+      if ((most != null && n > most) || (expected != null && n > expected)) {
+        r.cancel().catch(quiet);
+        throw zerr(most != null && n > most ? 'bomb' : 'broken');
+      }
       parts.push(c.value);
     }
   } catch (e) { if (e && e.code) throw e; throw zerr('broken'); }
@@ -55,7 +60,7 @@ function zipList(bytes) {
   if (count === 0xFFFF || at === 0xFFFFFFFF || size === 0xFFFFFFFF) throw zerr('big');        // the 64-bit form of ZIP, for archives over 4 GB
   if (count > ZIP_MOST.files) throw zerr('big');
   if (at + size > end) throw zerr('broken');
-  var list = [], packed = 0, text = new TextDecoder('utf-8', { fatal: true });
+  var list = [], packed = 0, unpacked = 0, text = new TextDecoder('utf-8', { fatal: true });
   for (var n = 0; n < count; n++) {
     if (at + 46 > end || u32(bytes, at) !== 0x02014b50) throw zerr('broken');
     var e = { flags: u16(bytes, at + 8), method: u16(bytes, at + 10), crc: u32(bytes, at + 16), csize: u32(bytes, at + 20), usize: u32(bytes, at + 24), head: u32(bytes, at + 42) };
@@ -65,7 +70,8 @@ function zipList(bytes) {
     try { e.name = text.decode(e.nameBytes); } catch (x) { e.name = ''; for (var k = 0; k < nl; k++) e.name += String.fromCharCode(e.nameBytes[k]); }
     if (e.csize === 0xFFFFFFFF || e.usize === 0xFFFFFFFF || e.head === 0xFFFFFFFF) throw zerr('big');
     if (e.flags & 1) throw zerr('locked');
-    packed += e.csize;
+    packed += e.csize; unpacked += e.usize;
+    if (unpacked > ZIP_MOST.total) throw zerr('bomb');
     list.push(e);
     at += 46 + nl + xl + cl;
   }
@@ -85,11 +91,13 @@ function zipRaw(bytes, e) {
 
 /** One file of the archive, unpacked and checked against its checksum. `most` is the biggest size that is still unpacked. */
 async function zipBytes(bytes, e, most) {
-  if (e.usize > (most || ZIP_MOST.one)) throw zerr('bomb');
+  var limit = Math.min(most == null ? ZIP_MOST.one : most, ZIP_MOST.one);
+  if (e.usize > limit) throw zerr('bomb');
   var raw = zipRaw(bytes, e), out;
   if (e.method === 0) out = raw;
-  else if (e.method === 8) out = await pump('deflate-raw', false, raw, e.usize);
+  else if (e.method === 8) out = await pump('deflate-raw', false, raw, limit, e.usize);
   else throw zerr('kind');
+  if (out.length > limit) throw zerr('bomb');
   if (out.length !== e.usize || crc32(out) !== e.crc) throw zerr('broken');
   return out;
 }
@@ -109,7 +117,7 @@ async function zipMake(files, when) {
     else {
       name = enc.encode(f.name); flags = /[^\x20-\x7E]/.test(f.name) ? 0x0800 : 0;      // 0x0800: the name is written in UTF-8
       crc = crc32(f.data); usize = f.data.length; method = 0; body = f.data;
-      if (!f.store && usize > 0) { var small = await pump('deflate-raw', true, f.data, 0); if (small.length < usize) { method = 8; body = small; } }
+      if (!f.store && usize > 0) { var small = await pump('deflate-raw', true, f.data); if (small.length < usize) { method = 8; body = small; } }
     }
     if (at > 0xFFFFFF00 || body.length > 0xFFFFFF00 || usize > 0xFFFFFF00) throw zerr('big');
     var common = [].concat(le(20, 2), le(flags, 2), le(method, 2), le(time, 2), le(date, 2), le(crc, 4), le(body.length, 4), le(usize, 4), le(name.length, 2), le(0, 2));

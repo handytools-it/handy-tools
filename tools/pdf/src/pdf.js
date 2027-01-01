@@ -109,7 +109,7 @@ function at(x, key) { return x instanceof Map ? x.get(key) : x ? x[key] : undefi
 
 /* ---- adding files ---- */
 
-function tagOf(n) { var s = ''; n++; while (n > 0) { n--; s = String.fromCharCode(65 + n % 26) + s; n = Math.floor(n / 26); } return s; }
+function tagOf(n) { if (!Number.isSafeInteger(n) || n < 0) return String(n); var s = ''; n++; while (n > 0) { n--; s = String.fromCharCode(65 + n % 26) + s; n = Math.floor(n / 26); } return s; }
 function hasMark(b) { for (var i = 0; i + 4 < b.length; i++) if (b[i] === 0x25 && b[i + 1] === 0x50 && b[i + 2] === 0x44 && b[i + 3] === 0x46 && b[i + 4] === 0x2D) return true; return false; }
 function bytesUsed() { return live().reduce(function (s, f) { return s + f.size; }, 0); }
 /** Files that still have a page in the result. */

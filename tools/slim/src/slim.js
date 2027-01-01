@@ -65,33 +65,58 @@ Shelf.prototype.fetch = function (ask) {
   var id = ask.kind === 'wasmUrl' ? { 'openjpeg.wasm': 'wasm-openjpeg', 'jbig2.wasm': 'wasm-jbig2' }[ask.filename] : '';
   return id ? Promise.resolve(bytesOf(id).slice()) : Promise.reject(new Error('not in this file: ' + ask.filename));
 };
-function startEngine() {
-  if (engine) return engine;
-  // The worker part of PDF.js is kept in this file exactly as published, as a module. A page opened from a disk cannot start
-  // a module in a thread of its own, so two things are changed on the way: the line with the export goes away, and the
-  // address of the script (used only to find files we do not load) is read in the plain way. Nothing else is touched.
+function engineCode(strict) {
+  // The worker is unchanged in the file. At startup it becomes a plain script.
+  // For export, image warnings and stream errors are also reported: even a recovered error can mean missing content.
   var code = raw('pdfworker'), exportLine = /^export \{[^}]*\};$/m;
   if (!exportLine.test(code)) throw fail('engine');
+  if (strict) {
+    var warning = 'function warn(msg) {';
+    if (code.indexOf(warning) < 0) throw fail('engine');
+    var report = 'globalThis.postMessage({ targetName: "handy-slim-warning" });';
+    if (code.indexOf('sink.error(reason);') < 0) throw fail('engine');
+    code = code.replace(warning, warning + ' if (/image|mask|jpeg|jpx|jbig2|ccitt/i.test(msg)) ' + report)
+      .replace(/sink\.error\(reason\);/g, report + ' sink.error(reason);');
+  }
   code = "(function () {\n'use strict';\n" + code.replace(exportLine, '').replace(/import\.meta\.url/g, 'self.location.href') + '\n})();\n';
-  var url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
-  var thread = new Worker(url);
-  engineDown = new Promise(function (ok, no) { thread.addEventListener('error', function () { engine = null; no(fail('engine')); }); });
-  engineDown.catch(function () {});
-  engine = new pdfjsLib.PDFWorker({ port: thread, verbosity: 0 });
+  return code;
+}
+function makeEngine(strict) {
+  var url = URL.createObjectURL(new Blob([engineCode(strict)], { type: 'text/javascript' }));
+  var thread = new Worker(url), holder = { thread: thread, warnings: 0 };
+  URL.revokeObjectURL(url);
+  thread.addEventListener('message', function (e) { if (e.data && e.data.targetName === 'handy-slim-warning') holder.warnings++; });
+  holder.down = new Promise(function (ok, no) { thread.addEventListener('error', function () { no(fail('engine')); }); });
+  holder.down.catch(function () {});
+  holder.worker = new pdfjsLib.PDFWorker({ port: thread, verbosity: 0 });
+  return holder;
+}
+function startEngine() {
+  if (!engine) {
+    var holder = makeEngine(false); engine = holder.worker; engineDown = holder.down;
+    holder.thread.addEventListener('error', function () { if (engine === holder.worker) engine = null; });
+  }
   return engine;
 }
-/** Opens bytes as a document for drawing. The bytes are handed over to the library's thread. */
-function openForView(bytes) {
+/** Export has its own worker, so warnings from a preview cannot affect it. */
+async function openForView(bytes, strict) {
+  var holder = strict ? makeEngine(true) : null;
   var task = pdfjsLib.getDocument({
-    data: bytes, worker: startEngine(), verbosity: 0,
+    data: bytes, worker: holder ? holder.worker : startEngine(), verbosity: 0,
     BinaryDataFactory: Shelf, useWorkerFetch: false, useWasm: true,
-    enableXfa: false, stopAtErrors: false,
+    enableXfa: false, stopAtErrors: !!strict,
     disableAutoFetch: true, disableRange: true, disableStream: true,
     maxImageSize: 64e6, canvasMaxAreaInBytes: PHONE ? 16e6 : 64e6
   });
-  return Promise.race([task.promise, engineDown]);
+  try {
+    var doc = await Promise.race([task.promise, holder ? holder.down : engineDown]);
+    if (holder) doc.slimEngine = holder;
+    return doc;
+  } catch (e) {
+    task.destroy(); if (holder) { holder.worker.destroy(); holder.thread.terminate(); } throw e;
+  }
 }
-function shut(doc) { try { if (doc && doc.loadingTask) doc.loadingTask.destroy(); } catch (e) { /* already closed */ } }
+function shut(doc) { try { if (doc && doc.loadingTask) doc.loadingTask.destroy(); } catch (e) { /* already closed */ } finally { if (doc && doc.slimEngine) { doc.slimEngine.worker.destroy(); doc.slimEngine.thread.terminate(); } } }
 async function readAll(blob) {
   try { return new Uint8Array(await blob.arrayBuffer()); }
   catch (e) { throw fail(e && (e.name === 'RangeError' || /alloc|memory/i.test(String(e.message))) ? 'memory' : 'read'); }
@@ -441,23 +466,43 @@ function weigh(doc, total) {
 /* ---- the last resort: every page becomes one picture ---- */
 
 async function flatten(bytes, lv, tick) {
-  var src = await openForView(bytes), out = await PDFLib.PDFDocument.create({ updateMetadata: false }), canvas = null;
+  var original = bytes, src = await openForView(bytes.slice(), true), out = null, canvas = null, source = null, kept = [];
   try {
+    out = await PDFLib.PDFDocument.create({ updateMetadata: false });
     var count = src.numPages;
     for (var i = 1; i <= count; i++) {
       await tick(L('drawing page ', 'rysuję stronę ') + i + L(' of ', ' z ') + count, (i - 1) / count * 0.9);
-      var page = await src.getPage(i), flat = page.getViewport({ scale: 1 });
-      var scale = Math.min(lv.dpi / 72, Math.sqrt(MOST.sheet / Math.max(1, flat.width * flat.height)));
-      var view = page.getViewport({ scale: scale });
-      canvas = document.createElement('canvas'); canvas.width = Math.max(1, Math.round(view.width)); canvas.height = Math.max(1, Math.round(view.height));
-      await page.render({ canvas: canvas, canvasContext: canvas.getContext('2d'), viewport: view, background: '#ffffff' }).promise;
-      var blob = await toJpeg(canvas, lv.q);
-      free(canvas); canvas = null; page.cleanup();
-      if (!blob) throw fail('memory');
-      var img = await out.embedJpg(await readAll(blob));
-      out.addPage([flat.width, flat.height]).drawImage(img, { x: 0, y: 0, width: flat.width, height: flat.height });
+      var page = null, blob = null, flat, warnings = src.slimEngine.warnings;
+      try {
+        page = await src.getPage(i); flat = page.getViewport({ scale: 1 });
+        var scale = Math.min(lv.dpi / 72, Math.sqrt(MOST.sheet / Math.max(1, flat.width * flat.height)));
+        var view = page.getViewport({ scale: scale });
+        var ops = await page.getOperatorList();
+        for (var k = 0; k < ops.fnArray.length; k++) if (ops.fnArray[k] === pdfjsLib.OPS.dependency) {
+          await Promise.all(ops.argsArray[k].map(function (id) {
+            var pool = id.indexOf('g_') === 0 ? page.commonObjs : page.objs;
+            return new Promise(function (ok, no) { pool.get(id, function (data) { if (data) ok(); else no(fail('drawing')); }, no); });
+          }));
+        }
+        if (src.slimEngine.warnings !== warnings) throw fail('drawing');
+        canvas = document.createElement('canvas'); canvas.width = Math.max(1, Math.round(view.width)); canvas.height = Math.max(1, Math.round(view.height));
+        await page.render({ canvas: canvas, canvasContext: canvas.getContext('2d'), viewport: view, background: '#ffffff' }).promise;
+        if (src.slimEngine.warnings !== warnings) throw fail('drawing');
+        blob = await toJpeg(canvas, lv.q);
+        if (!blob) throw fail('memory');
+      } catch (e) {
+        // A partly drawn page must never replace its original, even if the library recovered from the error.
+        blob = null;
+      } finally { free(canvas); canvas = null; if (page) page.cleanup(); }
+      if (blob) {
+        var img = await out.embedJpg(await readAll(blob));
+        out.addPage([flat.width, flat.height]).drawImage(img, { x: 0, y: 0, width: flat.width, height: flat.height });
+      } else {
+        if (!source) source = await pdfOpen(original);
+        var copy = await out.copyPages(source, [i - 1]); out.addPage(copy[0]); kept.push(i);
+      }
     }
-    return { bytes: await pdfWrite(out), pages: count };
+    return { bytes: kept.length === count ? original : await pdfWrite(out), pages: count, kept: kept };
   } finally { free(canvas); shut(src); }
 }
 
@@ -478,7 +523,8 @@ async function shrink(item, tick) {
   var out;
   if (S.flat) {
     doc = null;
-    out = (await flatten(bytes.slice(), lv || LEVELS.light, tick)).bytes;
+    var flattened = await flatten(bytes, lv || LEVELS.light, tick);
+    out = flattened.bytes; facts.kept = flattened.kept;
   } else {
     if (facts.signed) pdfUnsign(doc);
     if (lv) {
@@ -651,26 +697,28 @@ async function showCompare() {
 /* ---- the screen ---- */
 
 function pct(a, b) { return Math.round((1 - a / b) * 100); }
+function keptText(pages) { return L('Pages left untouched because they could not be drawn in full: ', 'Strony zostawione bez zmian, bo nie udało się ich narysować w całości: ') + pages.join(', ') + '.'; }
 /** Sentences under a file that is done: what was changed, and what the copy lost. */
 function notes(item) {
   var f = item.facts, out = [], t = f.tally, left = 0, shape = 0;
   for (var k in t) if (k !== 'made') { left += t[k]; if (k === 'cmyk' || k === 'bw' || k === 'jpx' || k === 'palette' || k === 'odd' || k === 'huge') shape += t[k]; }
-  if (f.flat) out.push({ bad: true, text: L('Every page is one picture now. The text can no longer be selected or searched; links, bookmarks and form fields are gone.', 'Każda strona jest teraz jednym obrazem. Tekstu nie da się już zaznaczać ani wyszukiwać; odnośniki, zakładki i pola formularza zniknęły.') });
-  else if (f.level !== 'tidy') {
+  if (f.flat && (!f.kept || f.kept.length < f.pages)) out.push({ bad: true, text: f.kept && f.kept.length ? L('Pages turned into pictures: ' + (f.pages - f.kept.length) + '. On those pages, text can no longer be selected or searched; links, bookmarks and form fields are gone.', 'Strony zamienione w obrazy: ' + (f.pages - f.kept.length) + '. Na tych stronach tekstu nie da się już zaznaczać ani wyszukiwać; odnośniki, zakładki i pola formularza zniknęły.') : L('Every page is one picture now. The text can no longer be selected or searched; links, bookmarks and form fields are gone.', 'Każda strona jest teraz jednym obrazem. Tekstu nie da się już zaznaczać ani wyszukiwać; odnośniki, zakładki i pola formularza zniknęły.') });
+  else if (!f.flat && f.level !== 'tidy') {
     var s = L('Pictures in the file: ' + f.pics + '. Made smaller: ' + (t.made || 0) + '.', 'Obrazy w pliku: ' + f.pics + '. Zmniejszone: ' + (t.made || 0) + '.');
     if (shape) s += ' ' + L('Left untouched because of their form (CMYK colours, black-and-white scans, JPEG 2000, a colour palette and the like): ' + shape + '.', 'Zostawione bez zmian ze względu na postać (kolory CMYK, czarno-białe skany, JPEG 2000, paleta kolorów i podobne): ' + shape + '.');
     out.push({ text: s });
   }
+  if (f.kept && f.kept.length) out.push({ bad: true, text: keptText(f.kept) });
   if (f.signed) out.push({ bad: true, text: L('The original is signed electronically. A changed copy cannot keep a signature, so the copy is not signed. Keep the original.', 'Oryginał jest podpisany elektronicznie. Zmieniona kopia nie może zachować podpisu, więc kopia nie jest podpisana. Zachowaj oryginał.') });
   return out;
 }
 /** Why a file could not be made smaller: where its weight is. */
 function why(item) {
   var w = item.facts.weight, all = Math.max(1, item.file.size), share = function (n) { return Math.round(n / all * 100) + '%'; };
-  var base = item.facts.flat ? L('As pictures the pages would take more space than they do now.', 'Strony zamienione w obrazy zajęłyby więcej miejsca niż teraz.')
+  var base = item.facts.flat && !(item.facts.kept && item.facts.kept.length) ? L('As pictures the pages would take more space than they do now.', 'Strony zamienione w obrazy zajęłyby więcej miejsca niż teraz.')
     : item.facts.level === 'tidy' ? L('Tidying up alone does not make this file smaller. Try a stronger setting.', 'Samo porządkowanie nie zmniejsza tego pliku. Spróbuj mocniejszego ustawienia.')
       : L('This file cannot be made smaller with these settings.', 'Tego pliku nie da się zmniejszyć przy tych ustawieniach.');
-  return base + ' ' + L('Pictures take ' + share(w.pics) + ' of it, fonts ' + share(w.fonts) + ', text, drawings and the rest ' + share(w.rest) + '. This tool changes only pictures and the structure.', 'Obrazy zajmują w nim ' + share(w.pics) + ', czcionki ' + share(w.fonts) + ', a tekst, rysunki i reszta ' + share(w.rest) + '. To narzędzie zmienia tylko obrazy i strukturę.');
+  return (item.facts.kept && item.facts.kept.length ? keptText(item.facts.kept) + ' ' : '') + base + ' ' + L('Pictures take ' + share(w.pics) + ' of it, fonts ' + share(w.fonts) + ', text, drawings and the rest ' + share(w.rest) + '. This tool changes only pictures and the structure.', 'Obrazy zajmują w nim ' + share(w.pics) + ', czcionki ' + share(w.fonts) + ', a tekst, rysunki i reszta ' + share(w.rest) + '. To narzędzie zmienia tylko obrazy i strukturę.');
 }
 function paintRow(item) {
   var row = item.row; if (!row) return;

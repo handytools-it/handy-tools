@@ -1,8 +1,8 @@
 {
   "id": "slim",
   "file": "slim.html",
-  "version": "1.0.1",
-  "date": "2026-12-31",
+  "version": "1.0.2",
+  "date": "2027-01-01",
   "title": "Handy Slim",
   "description": "Makes PDF files smaller and keeps their text, links and form fields. The files stay on your device.",
   "note": "Two libraries from other projects are inside, almost unchanged (the list in the licence block says what was changed): PDF.js (Apache-2.0) draws the pages for the comparison, pdf-lib (MIT) reads and writes the file. Their notices and licences follow the AGPL text in the block \"licence\".",

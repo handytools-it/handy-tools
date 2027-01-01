@@ -1,6 +1,6 @@
 # Nagłówek dla serwera dla adresu tego narzędzia (zamiast ogólnego script-src 'self'; style-src 'self').
 # Skróty zmieniają się przy każdej zmianie pliku. Zasady z pliku (meta) i z nagłówka obowiązują razem.
-Content-Security-Policy: default-src 'none'; script-src 'sha256-fnx2q+oyqBBOnHtsG1btT60wJXzVUWPf2lL+X9DSOzI='; style-src 'sha256-Y5nrkmz0aMYwj54dIL89auNCjlU7w1qhE8dwCRxib5k='; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'
+Content-Security-Policy: default-src 'none'; script-src 'sha256-yPMnJuLhemOE5asFOSsT2o/OgSgqTMAcIbSqgElh8i8='; style-src 'sha256-Y5nrkmz0aMYwj54dIL89auNCjlU7w1qhE8dwCRxib5k='; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'
 
 # SHA-256 pliku meta.html:
-ad15f3721ac93472a2b58618e3b11375f275ae9fb3b3a57031d67e8afbdf3bf2
+02b7902a111a00b880018e952a04d4a87c36a78e442632de7ae7fbc9c89457fe

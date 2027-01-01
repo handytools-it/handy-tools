@@ -1,8 +1,8 @@
 {
   "id": "meta",
   "file": "meta.html",
-  "version": "1.0.1",
-  "date": "2026-12-31",
+  "version": "1.0.2",
+  "date": "2027-01-01",
   "title": "Handy Meta",
   "description": "Shows the metadata of a photo, a PDF or an Office document and lets you change it or add your own. The files stay on your device.",
   "note": "One library from another project is inside, almost unchanged (the list in the licence block says what was changed): pdf-lib (MIT) reads and writes PDF files. Its notices and licences follow the AGPL text in the block \"licence\".",

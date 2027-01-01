@@ -1,8 +1,8 @@
 {
   "id": "code",
   "file": "code.html",
-  "version": "1.0.1",
-  "date": "2026-12-31",
+  "version": "1.0.2",
+  "date": "2027-01-01",
   "title": "Handy Tag",
   "description": "Turns a link, a text or Wi-Fi details into a QR Code to print or show. Works on your device, without the internet.",
   "note": "The encoder is written for this project from the published standard ISO/IEC 18004. No code from other projects is used. QR Code is a registered trademark of DENSO WAVE INCORPORATED.",

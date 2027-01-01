@@ -11,6 +11,10 @@ import { template, workbook, zip } from './test/make.mjs';
 import { form } from './test/form.mjs';
 import { png, photo } from '../slim/test/make.mjs';
 
+import { fillRegressions } from '../test/regressions.mjs';
+await fillRegressions(check);
+if (process.env.NODE_ONLY === '1') { await done(); process.exit(process.exitCode || 0); }
+
 const FILE = path.join(ROOT, 'fill', 'fill.html');
 const dir = tmpDir('fill');
 const fx = path.join(dir, 'pliki'); mkdirSync(fx);
@@ -220,6 +224,7 @@ section('Wartości i nazwy, które próbują coś zepsuć');
   const b1 = docParas(d.file(1)), b2 = docParas(d.file(2));
   check('wartość z „&amp;” i komentarzem XML zostaje co do znaku; znaki kontrolne wycięte, tabulator jako tabulator', b1.includes('Pole tekstowe: &amp; &lt;b&gt; ]]> <!-- x -->') && b2.includes('Pole tekstowe: kontrolnyznakitab\tkoniec'), b2.find((x) => x.startsWith('Pole tekstowe')));
   check('wartość, która sama wygląda jak pole, nie jest wypełniana drugi raz', docParas(d.file(4)).includes('Pole tekstowe: {{NR}} {{BRAK}}'));
+  check('ucięcie jest opisane z liczbą wartości i miejscem w arkuszu', /Values cut to 20000 characters: 3/.test(await t.page.locator('.odd').last().innerText()) && /C \(Miejscowość\), 7/.test(await t.page.locator('.odd').last().innerText()));
   check('bardzo długa wartość przycięta do 20 000 znaków', docParas(d.file(5)).some((x) => x === 'Pole tekstowe: ' + 'x'.repeat(20000)));
   check('bez błędów strony', t.seen.errors.length === 0, t.seen.errors.join(' | ').slice(0, 300));
   await t.context.close();

@@ -1,10 +1,14 @@
 // Tests for "Handy Meta". Run: node tools/meta/test.mjs (after node tools/build.mjs meta).
+// Byte regressions only (no browser): node tools/meta/test.mjs --node.
 // Fixtures are built from scratch in test/make.mjs with made-up people and places only.
 // Saved copies are verified independently using sips, pdfinfo, pdftotext, pdftoppm and python3 -I test/check.py.
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-import { ROOT, check, note, section, open, done, common, looks, sideScroll, smallTargets, tmpDir, sleep, grab } from '../test/lib.mjs';
+import { byteTests } from './test/bytes.mjs';
+await byteTests();
+if (process.argv.includes('--node')) process.exit(0);
+const { ROOT, check, note, section, open, done, common, looks, sideScroll, smallTargets, tmpDir, sleep, grab } = await import('../test/lib.mjs');
 import * as M from './test/make.mjs';
 
 const FILE = path.join(ROOT, 'meta', 'meta.html');

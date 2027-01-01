@@ -6,9 +6,9 @@
 
    Visible content stays untouched: pictures are never re-encoded, colour profiles and orientation
    stay, PDF pages and text stay, and untouched ZIP parts are copied byte for byte. Untouched
-   EXIF data (including MakerNote) keeps its exact offsets by appending changed values and resized
-   directories at the end of the TIFF block. One library from another project is inside: pdf-lib
-   (MIT License) reads and writes PDF files. Originals are only read and never changed.
+   EXIF data (including MakerNote) keeps its exact offsets by appending changed values and
+   directories at the end of the TIFF block, then zeroing their abandoned storage. One library from
+   another project is inside: pdf-lib (MIT License) reads and writes PDF files. Originals are only read and never changed.
    --------------------------------------------------------------------------- */
 
 var PHONE = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches) && Math.min(screen.width, screen.height) < 820;
@@ -1054,23 +1054,24 @@ function exifApply(parsed, ops, maxBytes) {
     var d = dirs[nm], list = byIfd[nm];
     if (!list.length) return;
     list.forEach(function (op) {
-      var idx = d.entries.findIndex(function (e) { return e.tag === op.tag; });
-      if (op.onlyIfMissing && idx >= 0) return;
+      var matches = d.entries.filter(function (e) { return e.tag === op.tag; });
+      if (op.onlyIfMissing && matches.length) return;
+      matches.forEach(function (old) {
+        if (old.origLen > 4 && old.origPos < base.length) freed.push([old.origPos, old.origPos + old.origLen]);
+      });
       if (op.action === 'del') {
-        if (idx >= 0) {
-          var old = d.entries[idx];
-          if (old.origLen > 4 && old.origPos < base.length) freed.push([old.origPos, old.origPos + old.origLen]);
+        if (matches.length) {
           if (op.thumbOff && op.thumbLen && op.thumbOff + op.thumbLen <= base.length) freed.push([op.thumbOff, op.thumbOff + op.thumbLen]);
-          d.entries.splice(idx, 1);
+          d.entries = d.entries.filter(function (e) { return e.tag !== op.tag; });
           d.resized = true;
         }
       } else {
         var enc = exifEncodeVal(op, le);
         var v4 = makeVal4(enc.bytes);
-        if (idx >= 0) {
-          var ex = d.entries[idx];
-          if (ex.origLen > 4 && ex.origPos < base.length) freed.push([ex.origPos, ex.origPos + ex.origLen]);
-          ex.type = enc.type; ex.cnt = enc.cnt; ex.raw4 = v4; ex.dirty = true; ex.origLen = 0;
+        if (matches.length) {
+          matches.forEach(function (ex) {
+            ex.type = enc.type; ex.cnt = enc.cnt; ex.raw4 = v4; ex.dirty = true; ex.origLen = 0;
+          });
         } else {
           d.entries.push({ tag: op.tag, type: enc.type, cnt: enc.cnt, raw4: v4, entryOff: -1, origPos: 0, origLen: 0, dirty: true });
           d.resized = true;
@@ -1093,21 +1094,12 @@ function exifApply(parsed, ops, maxBytes) {
 
   var flushDir = function (nm) {
     var d = dirs[nm];
-    if (!d.entries.length && (!d.next || nm !== 'IFD0')) return 0;
-    if (!d.resized && d.orig) {
-      // Update only modified 12-byte entries in place inside `base`
-      d.entries.forEach(function (e) {
-        if (!e.dirty || e.entryOff < 0) return;
-        exifWriteU16(base, le, e.entryOff, e.tag);
-        exifWriteU16(base, le, e.entryOff + 2, e.type);
-        exifWriteU32(base, le, e.entryOff + 4, e.cnt);
-        base.set(e.raw4, e.entryOff + 8);
-      });
-      if (nm === 'IFD0' && d.orig.off + 2 + d.entries.length * 12 + 4 <= base.length) {
-        exifWriteU32(base, le, d.orig.off + 2 + d.entries.length * 12, d.next);
-      }
-      return d.orig.off;
-    }
+    var changed = d.resized || d.entries.some(function (e) { return e.dirty; }) || (d.orig && d.next !== d.orig.next);
+    if (!changed && d.orig) return d.orig.off;
+    // Never overwrite a table that another live value may share.
+    d.resized = true;
+    if (d.orig) freed.push([d.orig.off, d.orig.off + d.orig.tableLen]);
+    if (!d.entries.length && !d.next) return 0;
     // Write resized/new IFD table at end of TIFF block, sorted by ascending tag
     d.entries.sort(function (a, b) { return a.tag - b.tag; });
     var table = new Uint8Array(2 + d.entries.length * 12 + 4);
@@ -1119,7 +1111,7 @@ function exifApply(parsed, ops, maxBytes) {
       exifWriteU32(table, le, o + 4, e.cnt);
       table.set(e.raw4, o + 8);
     });
-    exifWriteU32(table, le, 2 + d.entries.length * 12, nm === 'IFD0' ? d.next : 0);
+    exifWriteU32(table, le, 2 + d.entries.length * 12, d.next);
     return alloc(table);
   };
 
@@ -1149,34 +1141,62 @@ function exifApply(parsed, ops, maxBytes) {
   var d0Off = flushDir('IFD0');
   exifWriteU32(base, le, 4, d0Off);
 
-  // Zero freed ranges in `base` ONLY if no active surviving entry or IFD table overlaps them
+  // Follow the output graph, including aliases, SubIFDs and further next-IFDs.
+  // Subtract live ranges rather than keeping an entire partly shared old value.
+  // Real photos carry small faults (a thumbnail past the end, an unknown type): such a pointer protects nothing, and saving still works.
+  if (maxBytes && endOff > maxBytes) throw fail('exiflimit');
+  var result = joinBytes([base].concat(appends), endOff);
   if (parsed && freed.length) {
-    var keep = [[0, 8]];
-    ['IFD0', 'Exif', 'GPS', 'Interop', 'IFD1'].forEach(function (nm) {
-      var d = dirs[nm];
-      if (d.orig && !d.resized) keep.push([d.orig.off, d.orig.off + d.orig.tableLen]);
-      d.entries.forEach(function (e) {
-        if (e.origLen > 4 && e.origPos < base.length) keep.push([e.origPos, e.origPos + e.origLen]);
+    var keep = [[0, 8]], seen = {}, pending = [d0Off], visited = 0;
+    var protect = function (at, len) {
+      if (at >= 0 && len > 0 && at < base.length) keep.push([at, Math.min(at + len, base.length)]);
+    };
+    while (pending.length) {
+      var off = pending.pop();
+      if (!off || seen[off] || off + 2 > result.length) continue;
+      if (++visited > MOST.exifTags) break;
+      seen[off] = true;
+      var count = exifReadU16(result, le, off), size = 2 + count * 12 + 4;
+      if (count > MOST.exifTags || off + size > result.length) continue;
+      protect(off, size);
+      var values = {};
+      for (var k = 0; k < count; k++) {
+        var eo = off + 2 + k * 12, tag = exifReadU16(result, le, eo);
+        var type = exifReadU16(result, le, eo + 2), n = exifReadU32(result, le, eo + 4);
+        var unit = type === 13 ? 4 : EXIF_SIZE[type], len = unit * n;
+        if (!unit) continue;
+        var pos = len <= 4 ? eo + 8 : exifReadU32(result, le, eo + 8);
+        protect(pos, len);
+        var pointer = tag === 0x8769 || tag === 0x8825 || tag === 0xA005 || tag === 0x014A || type === 13;
+        var image = tag === 0x0201 || tag === 0x0202 || tag === 0x0111 || tag === 0x0117 || tag === 0x0144 || tag === 0x0145;
+        if ((pointer || image) && (type === 3 || type === 4 || type === 13)) {
+          var nums = [];
+          if (n > MOST.exifTags || pos + len > result.length) continue;
+          for (var v = 0; v < n; v++) nums.push(type === 3 ? exifReadU16(result, le, pos + v * 2) : exifReadU32(result, le, pos + v * 4));
+          if (pointer) pending = pending.concat(nums);
+          if (image) values[tag] = nums;
+        }
+      }
+      [[0x0201, 0x0202], [0x0111, 0x0117], [0x0144, 0x0145]].forEach(function (pair) {
+        var starts = values[pair[0]], lengths = values[pair[1]];
+        if (!starts || !lengths) return;
+        starts.forEach(function (at, i) { protect(at, lengths[i] || 0); });
       });
-    });
-    // Protect surviving IFD1 thumbnail bytes
-    var surv1 = dirs.IFD1;
-    var toEnt = surv1.entries.find(function (e) { return e.tag === 0x0201; });
-    var tlEnt = surv1.entries.find(function (e) { return e.tag === 0x0202; });
-    if (toEnt && tlEnt) {
-      var toVal = exifReadU32(toEnt.raw4, le, 0), tlVal = exifReadU32(tlEnt.raw4, le, 0);
-      if (toVal + tlVal <= base.length) keep.push([toVal, toVal + tlVal]);
+      pending.push(exifReadU32(result, le, off + size - 4));
     }
+    keep.sort(function (a, b) { return a[0] - b[0]; });
     freed.forEach(function (r) {
-      var a = r[0], b2 = Math.min(r[1], base.length);
-      var clash = keep.some(function (k) { return a < k[1] && b2 > k[0]; });
-      if (!clash) base.fill(0, a, b2);
+      var at = Math.max(0, r[0]), end = Math.min(r[1], base.length);
+      keep.forEach(function (live) {
+        if (live[1] <= at || live[0] >= end) return;
+        if (at < live[0]) result.fill(0, at, live[0]);
+        at = Math.max(at, live[1]);
+      });
+      if (at < end) result.fill(0, at, end);
     });
   }
 
-  var all = [base].concat(appends), total = endOff;
-  if (maxBytes && total > maxBytes) throw fail('exiflimit');
-  return joinBytes(all, total);
+  return result;
 }
 
 /* ---------------------------------------------------------------------------
@@ -2093,8 +2113,6 @@ async function pdfWriteFile(ctx, ops) {
     }
   }
   if (ops.xmp.length) {
-    var oldMetaRef = doc.catalog.get(N('Metadata'));
-    if (oldMetaRef instanceof PDFLib.PDFRef) pctx.delete(oldMetaRef);
     var nx = xmpApply(ctx.xmp, ops.xmp, 0);
     if (nx) {
       var md = pctx.obj({ Type: 'Metadata', Subtype: 'XML', Length: nx.length });
@@ -2104,6 +2122,8 @@ async function pdfWriteFile(ctx, ops) {
       doc.catalog.delete(N('Metadata'));
     }
   }
+  // Drop old revisions and indirect values only when nothing live refers to them.
+  pdfSweep(doc);
   try { return await pdfWrite(doc); } catch (e) { throw fail('broken'); }
 }
 

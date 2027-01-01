@@ -1,8 +1,8 @@
 {
   "id": "fill",
   "file": "fill.html",
-  "version": "1.0.1",
-  "date": "2026-12-31",
+  "version": "1.0.2",
+  "date": "2027-01-01",
   "title": "Handy Fill",
   "description": "A Word or PDF template and a spreadsheet give one document for each row, as Word or PDF files. The files stay on your device.",
   "icon": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='5.5' y='3.5' width='21' height='25' rx='2.5' fill='#38b0a8' stroke='#0e2b20' stroke-width='2.5'/><path d='M10 10h12' fill='none' stroke='#0e2b20' stroke-width='2' stroke-linecap='round'/><rect x='9.5' y='15.5' width='13' height='7' rx='1.5' fill='#ffdc2e' stroke='#0e2b20' stroke-width='2.5'/></svg>",

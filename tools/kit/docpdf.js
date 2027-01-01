@@ -92,8 +92,9 @@ function readMar(e) { var o = {}; if (!e) return o; [['t', 'w:top'], ['b', 'w:bo
 function mergeTabs(a, b) { var out = (a || []).filter(function (t) { return !(b || []).some(function (x) { return Math.abs(x.at - t.at) < .5; }); }); return out.concat((b || []).filter(function (t) { return t.kind !== 'clear'; })).sort(function (x, y) { return x.at - y.at; }); }
 function overP(a) { for (var i = 1; i < arguments.length; i++) { var b = arguments[i]; if (!b) continue; var tabs = b.tabs ? mergeTabs(a.tabs, b.tabs) : a.tabs, box = b.box ? over({}, a.box, b.box) : a.box; over(a, b); a.tabs = tabs; a.box = box; } return a; }
 
-function roman(n) { var o = '', t = [[1000, 'm'], [900, 'cm'], [500, 'd'], [400, 'cd'], [100, 'c'], [90, 'xc'], [50, 'l'], [40, 'xl'], [10, 'x'], [9, 'ix'], [5, 'v'], [4, 'iv'], [1, 'i']]; t.forEach(function (p) { while (n >= p[0]) { o += p[1]; n -= p[0]; } }); return o; }
+function roman(n) { if (!Number.isInteger(n) || n < 1 || n > 3999) return String(n); var o = '', t = [[1000, 'm'], [900, 'cm'], [500, 'd'], [400, 'cd'], [100, 'c'], [90, 'xc'], [50, 'l'], [40, 'xl'], [10, 'x'], [9, 'ix'], [5, 'v'], [4, 'iv'], [1, 'i']]; t.forEach(function (p) { while (n >= p[0]) { o += p[1]; n -= p[0]; } }); return o; }
 function countAs(n, fmt) {
+  if (/^(lower|upper)(Letter|Roman)$/.test(fmt) && (!Number.isInteger(n) || n < 1 || n > 3999)) return String(n);
   switch (fmt) {
     case 'lowerLetter': case 'upperLetter': var c = String.fromCharCode(97 + (n - 1) % 26), s = ''; for (var i = 0; i <= Math.floor((n - 1) / 26); i++) s += c; return n < 1 ? '' : fmt === 'upperLetter' ? s.toUpperCase() : s;
     case 'lowerRoman': return roman(n); case 'upperRoman': return roman(n).toUpperCase(); case 'decimalZero': return (n < 10 ? '0' : '') + n; case 'none': return ''; default: return String(n);
@@ -156,6 +157,7 @@ async function docToPdf(src, D, title) {
 
   /* ---- a paragraph: its pieces ---- */
   var number = function (id, lvl) {
+    if (!Number.isInteger(lvl) || lvl < 0 || lvl > 8) return null;
     var n = D.nums[id]; if (!n) return null; var key = n.abs.id, c = counts[key] || (counts[key] = {}), L = n.lv[lvl]; if (!L) return null;
     if (!seenNum[id]) { seenNum[id] = true; for (var o in n.start) c[o] = undefined; }
     for (var j = 0; j < lvl; j++) if (c[j] === undefined) c[j] = n.start[j] !== undefined ? n.start[j] : (n.lv[j] ? n.lv[j].start : 1);

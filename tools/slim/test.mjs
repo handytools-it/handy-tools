@@ -11,6 +11,11 @@ import { createServer } from 'node:http';
 import { ROOT, SHOTS, check, note, section, open, done, common, looks, savedAs, tmpDir, sleep, grab, sha256 } from '../test/lib.mjs';
 import { report, scanned, plain, loose, png, photo } from './test/make.mjs';
 
+import { slimRegressions, slimPdfRegressions, imagePages } from '../test/regressions.mjs';
+await slimRegressions(check);
+await slimPdfRegressions(check);
+if (process.env.NODE_ONLY === '1') { await done(); process.exit(process.exitCode || 0); }
+
 const FILE = path.join(ROOT, 'slim', 'slim.html');
 const dir = tmpDir('slim');
 const fx = path.join(dir, 'pliki'); mkdirSync(fx);
@@ -46,6 +51,7 @@ const unzip = (file, to) => { mkdirSync(to, { recursive: true }); return JSON.pa
 /* ---- pliki testowe ---- */
 const rep = report(fx);
 const F = (n) => path.join(fx, n);
+writeFileSync(F('large-image.pdf'), imagePages());
 writeFileSync(F('report.pdf'), rep.file); writeFileSync(F('twice.pdf'), rep.twice);
 writeFileSync(F('tiny.pdf'), plain(['A very small file.']));
 writeFileSync(F('loose.pdf'), loose());
@@ -158,6 +164,18 @@ let medium;
   check('strony w obrazach wyglądają jak oryginał', differ(pixels(src, 1, 'a1'), pixels(flat.path, 1, 'f1')) < 4);
   await t.page.locator('#flat').uncheck({ force: true }); await settle(t.page);
   check('bez błędów strony', t.seen.errors.length === 0, t.seen.errors.join(' | ').slice(0, 300));
+  await t.context.close();
+}
+
+section('Duży obraz przy spłaszczaniu');
+{
+  const t = await open(FILE, {lang:'en'});
+  await t.page.locator('#flat').check({force:true}); await add(t.page, ['large-image.pdf']);
+  check('spłaszczanie z dużym obrazem kończy pracę', await settle(t.page));
+  const text = await rows(t.page).first().innerText();
+  check('użytkownik widzi numer strony zostawionej bez zmian', /Pages left untouched.*1\./.test(text), text.slice(0,300));
+  const saved = await saveRow(t.page, 0), pics = images(saved.path);
+  check('duży obraz zachowany, zwykła strona spłaszczona', pics.some((p) => p.page === 1 && p.w === 9000 && p.h === 8000) && pics.some((p) => p.page === 2 && p.enc === 'jpeg'));
   await t.context.close();
 }
 

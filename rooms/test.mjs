@@ -726,6 +726,42 @@ section('Origin check, body limits, types, control/bidi chars, prototype polluti
 }
 
 {
+  // All bodies start before any of them ends. The limit must apply when they finish too.
+  const srv = await start({ port: 0, host: '127.0.0.1', limits: { maxWrongCodesPerIpPerHour: 3, maxCreatesPerIpPerHour: 3, maxJoinsPerIpPerHour: 3 } });
+  const pending = [];
+  try {
+    const room = await jsonReq(srv.url, '/room/api/rooms', { method: 'POST', body: { name: 'Host', scale: 'fib' } });
+    const delayed = (route, body) => {
+      const text = JSON.stringify(body), u = new URL(srv.url);
+      let finish;
+      const result = new Promise((ok, no) => {
+        const req = http.request({ host: u.hostname, port: u.port, path: route, method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(text) } }, (res) => {
+          res.resume(); res.on('end', () => ok(res.statusCode));
+        });
+        pending.push(req); req.on('error', no); req.write(text.slice(0, 2));
+        finish = () => req.end(text.slice(2));
+      });
+      return { result, finish };
+    };
+    const wrong = room.data.state.code === '000000' ? '000001' : '000000';
+    const attempts = [wrong, wrong, wrong, room.data.state.code].map((code) => delayed('/room/api/find', { code }));
+    await new Promise((ok) => setTimeout(ok, 100));
+    for (const a of attempts.slice(0, 3)) a.finish();
+    const misses = await Promise.all(attempts.slice(0, 3).map((a) => a.result));
+    attempts[3].finish();
+    check('a good code with a delayed body cannot pass three already counted misses', misses.every((s) => s === 404) && await attempts[3].result === 429);
+    const creates = Array.from({length: 4}, () => delayed('/room/api/rooms', {name:'Sample',scale:'fib'}));
+    await new Promise((ok) => setTimeout(ok, 100)); creates.forEach((a) => a.finish());
+    const cr = await Promise.all(creates.map((a) => a.result));
+    check('parallel creates reserve the limit before reading bodies', cr.filter((s) => s === 201).length === 2 && cr.filter((s) => s === 429).length === 2, cr.join());
+    const joins = Array.from({length: 4}, () => delayed(`/room/api/rooms/${room.data.roomId}/join`, {name:'Guest'}));
+    await new Promise((ok) => setTimeout(ok, 100)); joins.forEach((a) => a.finish());
+    const jr = await Promise.all(joins.map((a) => a.result));
+    check('parallel joins reserve the limit before reading bodies', jr.filter((s) => s === 200).length === 3 && jr.filter((s) => s === 429).length === 1, jr.join());
+  } finally { pending.forEach((req) => req.destroy()); await srv.close(); }
+}
+
+{
   // The contact form of the site, with a pretend mail server
   section('Contact form');
   const got = [];
@@ -785,6 +821,11 @@ section('Origin check, body limits, types, control/bidi chars, prototype polluti
     check('when the mail server refuses, the person is told and may try again', lost.status === 502 && (await send({ ...p4, text: 'Druga próba' })).status === 200 && got.length === 3, lost.text);
     clock += 61 * 60 * 1000; const many = []; for (let i = 0; i < 6; i++) many.push((await send({ ...(await ready()), text: `List numer ${i}` })).status);
     check('five letters an hour from one address, then a break', many.join() === '200,200,200,200,200,429', many.join());
+    clock += 61 * 60 * 1000;
+    const parallelLetters = [];
+    for (let i = 0; i < 6; i++) parallelLetters.push({ ...(await ready()), text: `Parallel sample ${i}` });
+    const statuses = await Promise.all(parallelLetters.map(async (body) => (await send(body)).status));
+    check('parallel letters count the address limit before sending mail', statuses.filter((s) => s === 200).length === 5 && statuses.filter((s) => s === 429).length === 1, statuses.join());
     check('the puzzle gets harder when many letters come', (await jsonReq(srv.url, '/room/api/letter')).data.bits > 8);
     clock += 4 * 60 * 60 * 1000; srv.tick(); check('used puzzles and counters are forgotten', srv.inspect().spentPuzzles === 0 && srv.inspect().letterCounters === 0);
   } finally { await srv.close(); }

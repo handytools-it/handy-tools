@@ -1,8 +1,8 @@
 {
   "id": "pdf",
   "file": "pdf.html",
-  "version": "1.0.1",
-  "date": "2026-12-31",
+  "version": "1.0.2",
+  "date": "2027-01-01",
   "title": "Handy PDF",
   "description": "Joins and splits PDF files, puts pages in a new order, turns and removes them. The files stay on your device.",
   "note": "Two libraries from other projects are inside, almost unchanged (the list in the licence block says what was changed): PDF.js (Apache-2.0) draws the page previews, pdf-lib (MIT) copies the pages. Their notices and licences follow the AGPL text in the block \"licence\".",

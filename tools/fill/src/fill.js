@@ -15,6 +15,18 @@ var MOST = { template: 60e6, data: 60e6, xml: PHONE ? 60e6 : 150e6, cells: PHONE
 
 var S = { tpl: null, tplError: '', data: null, dataError: '', sheet: 0, map: {}, row: 0, pattern: '', patternTouched: false, dates: 'auto', decimal: '', from: '', to: '', busy: false, stop: false, done: 0, out: null, outError: '', format: 'docx', flat: true };
 var ui = {};
+var makeTurn = 0, makeJob = null;
+function forgetOutput() { makeTurn++; S.out = null; S.outError = ''; }
+/** Freeze formatted cell texts before the first await. Loaded templates are read-only; a new file replaces the whole object. */
+function makeSnapshot() {
+  var t = table(), copy = Object.assign({}, S), rows = t.rows.map(function (row) {
+    var out = []; t.cols.forEach(function (c) { out[c.at] = String(t.textOf(row[c.at])); }); return out;
+  });
+  copy.map = Object.assign({}, S.map);
+  copy.data = { table: { cols: t.cols.map(function (c) { return Object.assign({}, c); }), rows: rows, nums: t.nums.slice(), textOf: function (v) { return v === undefined ? '' : v; } } };
+  copy.odd = {}; copy.zipSuffix = L('-documents.zip', '-dokumenty.zip'); copy.when = new Date();
+  return copy;
+}
 
 function fail(code) { var e = new Error(code); e.code = code; return e; }
 function utf8(b) { return new TextDecoder('utf-8').decode(b); }
@@ -197,7 +209,7 @@ function pdfFlat(doc) {
 }
 var YES = /^(x|1|tak|t|yes|y|true|prawda|on|zaznaczone|checked|✓|✔|☑|☒)$/i;
 /** One filled form. What did not fit goes to `odd` as texts for the user. */
-async function fillPdf(tpl, value, row, odd) {
+async function fillPdf(tpl, value, row, odd, flat) {
   var doc = await pdfOpen(tpl.bytes), form = doc.getForm(), f0 = await fontLoad('sans'), font = fontInto(doc, f0);
   if (tpl.signed) pdfUnsign(doc); if (form.hasXFA()) form.deleteXFA();
   var note = function (kind, name) { (odd[kind] = odd[kind] || {})[name] = (odd[kind][name] || []).concat(row); };
@@ -216,7 +228,7 @@ async function fillPdf(tpl, value, row, odd) {
       if (x.kind === 'list') f.updateAppearances(font);
     }
   });
-  if (S.flat) {
+  if (flat === undefined ? S.flat : flat) {
     pdfFields(form).forEach(function (x) { if (x.kind === 'text' && !x.field.acroField.getWidgets().every(function (w) { return w.getAppearances(); })) x.field.updateAppearances(font); });
     try { pdfFlat(doc); } catch (e) { odd.flat = true; }
   }
@@ -233,9 +245,9 @@ async function pdfKit(tpl) {
   tpl.kit = { read: await docRead(plain), src: function (value) { return { text: async function (n) { return changed[n] ? fillPart(changed[n].cut, value) : plain(n); }, bytes: async function (n) { if (files[n] === undefined) files[n] = by[n] ? await zipBytes(tpl.bytes, by[n], 60e6) : null; return files[n]; } }; } };
   return tpl.kit;
 }
-async function rowPdf(tpl, rowIndex, name, odd) {
-  var value = function (n) { return valueOf(n, rowIndex); };
-  if (tpl.kind === 'pdf') return fillPdf(tpl, value, rowNo(rowIndex), odd);
+async function rowPdf(tpl, rowIndex, name, odd, state) {
+  var value = function (n) { return valueOf(n, rowIndex, state); };
+  if (tpl.kind === 'pdf') return fillPdf(tpl, value, rowNo(rowIndex, state), odd, state && state.flat);
   var kit = await pdfKit(tpl), got = await docToPdf(kit.src(value), kit.read, name.replace(/\.pdf$/, ''));
   got.notes.fonts.forEach(function (f) { (odd.fonts = odd.fonts || {})[f] = true; }); got.notes.chars.forEach(function (f) { (odd.signs = odd.signs || {})[f] = true; }); got.notes.other.forEach(function (f) { odd[f] = true; });
   return got.bytes;
@@ -243,6 +255,10 @@ async function rowPdf(tpl, rowIndex, name, odd) {
 /** What is different in the PDF than in the template, in words. */
 function oddTexts(odd) {
   var out = [], list = function (o) { return Object.keys(o).slice(0, 12).join(', '); }, rows = function (o) { return Object.keys(o).map(function (n) { var r = o[n]; return n + ' (' + L(plural(r.length, 'row ', 'rows '), plural(r.length, 'wiersz ', 'wiersze ', 'wiersze ')) + r.slice(0, 8).join(', ') + (r.length > 8 ? '…' : '') + ')'; }).join('; '); };
+  if (odd.cut) {
+    var cells = Object.keys(odd.cut);
+    out.push(L('Values cut to ' + MOST.value + ' characters: ' + cells.length + '. Column and row: ', 'Wartości ucięte do ' + MOST.value + ' znaków: ' + cells.length + '. Kolumna i wiersz: ') + cells.slice(0, 20).map(function (k) { return odd.cut[k]; }).join('; ') + (cells.length > 20 ? '; …' : '.'));
+  }
   if (odd.long) out.push(L('Cut, because the field has a limit of characters: ', 'Ucięte, bo pole ma limit znaków: ') + rows(odd.long) + '.');
   if (odd.option) out.push(L('Left empty, because the field has no such choice: ', 'Zostawione puste, bo pole nie ma takiej opcji: ') + rows(odd.option) + '.');
   if (odd.chars) out.push(L('Some signs could not be written: ', 'Niektórych znaków nie dało się zapisać: ') + rows(odd.chars) + '.');
@@ -400,7 +416,7 @@ function attr(tagText, name) { var m = new RegExp('\\s' + name + '="([^"]*)"').e
 function unescapeX(t) { return t.indexOf('_x') < 0 ? t : t.replace(/_x([0-9A-Fa-f]{4})_/g, function (m, h) { var c = parseInt(h, 16); return c === 13 ? '' : String.fromCharCode(c); }); }
 function richText(xmlText) { var out = '', m, re = /<(?:[a-z0-9]+:)?t(?:\s[^>]*)?>([^<]*)<\/(?:[a-z0-9]+:)?t>|<(?:[a-z0-9]+:)?rPh[\s>][\s\S]*?<\/(?:[a-z0-9]+:)?rPh>/g; while ((m = re.exec(xmlText))) if (m[1] !== undefined) out += m[1]; return unescapeX(unxml(out)); }
 function colNumber(ref) { var n = 0; for (var i = 0; i < ref.length; i++) { var c = ref.charCodeAt(i); if (c < 65 || c > 90) break; n = n * 26 + (c - 64); } return n - 1; }
-function colName(i) { var s = ''; i++; while (i > 0) { s = String.fromCharCode(65 + (i - 1) % 26) + s; i = Math.floor((i - 1) / 26); } return s; }
+function colName(i) { if (!Number.isSafeInteger(i) || i < 0) return String(i); var s = ''; i++; while (i > 0) { s = String.fromCharCode(65 + (i - 1) % 26) + s; i = Math.floor((i - 1) / 26); } return s; }
 
 async function readXlsx(bytes) {
   var list = zipList(bytes), by = {};
@@ -546,20 +562,27 @@ async function openSheet(index) {
 /* ---- putting the two together ---- */
 
 function how() { return { dates: S.dates, decimal: S.decimal || (lang === 'pl' ? ',' : '.') }; }
-function table() { return S.data && S.data.table; }
+function table(state) { state = state || S; return state.data && state.data.table; }
 /** The text of one column in one row. */
-function cellOf(rowIndex, colIndex) {
-  var t = table(), row = t.rows[rowIndex], c = t.cols[colIndex];
+function cellOf(rowIndex, colIndex, state) {
+  var t = table(state), row = t.rows[rowIndex], c = t.cols[colIndex];
   if (!row || !c) return '';
   var v = String(t.textOf(row[c.at]));
-  return v.length > MOST.value ? v.slice(0, MOST.value) : v;
+  if (v.length > MOST.value) {
+    if (state && state.odd) {
+      var cut = state.odd.cut || (state.odd.cut = {});
+      cut[rowIndex + ':' + colIndex] = colName(c.at) + ' (' + c.name + '), ' + rowNo(rowIndex, state);
+    }
+    return v.slice(0, MOST.value);
+  }
+  return v;
 }
 /** What goes in place of a field in a row: text, or null when the field stays as it is. */
-function valueOf(name, rowIndex) {
-  var m = S.map[name];
+function valueOf(name, rowIndex, state) {
+  var m = (state || S).map[name];
   if (m === undefined || m === 'keep') return null;
   if (m === 'empty') return '';
-  return cellOf(rowIndex, m).replace(/\r\n?/g, '\n');
+  return cellOf(rowIndex, m, state).replace(/\r\n?/g, '\n');
 }
 function autoMap() {
   var t = table(); S.map = {};
@@ -570,7 +593,7 @@ function autoMap() {
     S.map[f.name] = hit >= 0 ? hit : 'keep';
   });
   if (!S.patternTouched) S.pattern = defaultPattern();
-  S.row = 0; S.out = null; S.outError = '';
+  S.row = 0; forgetOutput();
 }
 function defaultPattern() {
   if (!S.tpl) return '';
@@ -578,33 +601,35 @@ function defaultPattern() {
   return S.tpl.stem + (first ? ' {{' + first.name + '}}' : '');
 }
 /** The first and the last row to use, counted from 1, inside what the data has. */
-function range() {
-  var t = table(), n = t ? t.rows.length : 0;
+function range(state) {
+  state = state || S;
+  var t = table(state), n = t ? t.rows.length : 0;
   if (!n) return { from: 1, to: 0, count: 0 };
-  var from = parseInt(S.from, 10) || 0, to = parseInt(S.to, 10) || Infinity, a = 0, b = n - 1;
+  var from = parseInt(state.from, 10) || 0, to = parseInt(state.to, 10) || Infinity, a = 0, b = n - 1;
   while (a < n - 1 && t.nums[a] < from) a++;
   while (b > a && t.nums[b] > to) b--;
   if (t.nums[a] < from || t.nums[a] > to) return { from: 1, to: 0, count: 0 }; // no row has such a number: nothing is made instead of a wrong one
   return { from: a + 1, to: b + 1, count: b - a + 1 };
 }
 /** The number that the sheet gives to the row of one document. */
-function rowNo(i) { var t = table(); return t.nums[i] || i + 2; }
-function asPdf() { return !!S.tpl && (S.tpl.kind === 'pdf' || S.format === 'pdf'); }
-function outExt() { return asPdf() ? '.pdf' : S.tpl.ext; }
+function rowNo(i, state) { var t = table(state); return t.nums[i] || i + 2; }
+function asPdf(state) { state = state || S; return !!state.tpl && (state.tpl.kind === 'pdf' || state.format === 'pdf'); }
+function outExt(state) { return asPdf(state) ? '.pdf' : (state || S).tpl.ext; }
 /** The names of the files for the chosen rows: from the pattern, made safe, never twice the same. */
-function fileNames() {
-  var r = range(), taken = {}, out = [], t = table();
+function fileNames(state) {
+  state = state || S;
+  var r = range(state), taken = {}, out = [], t = table(state);
   for (var i = r.from - 1; i < r.to; i++) {
-    var raw = (S.pattern || '').replace(FIELD, function (m, name) {
+    var raw = (state.pattern || '').replace(FIELD, function (m, name) {
       name = name.trim();
-      var v = valueOf(name, i);
-      if (v === null) { var want = plainName(name), hit = -1; t.cols.forEach(function (c, k) { if (hit < 0 && plainName(c.name) === want) hit = k; }); v = hit >= 0 ? cellOf(i, hit) : ''; }
+      var v = valueOf(name, i, state);
+      if (v === null) { var want = plainName(name), hit = -1; t.cols.forEach(function (c, k) { if (hit < 0 && plainName(c.name) === want) hit = k; }); v = hit >= 0 ? cellOf(i, hit, state) : ''; }
       return v.replace(/\s+/g, ' ');
     });
     var name = safeName(raw, '?'); if (name === '?') name = '';
     if (name.length > 100) name = name.slice(0, 100).replace(/[ .]+$/, '');
-    if (!name) name = S.tpl.stem ? safeName(S.tpl.stem, 'document') + ' ' + (i + 1) : 'document ' + (i + 1);
-    out.push(unique(taken, name + outExt()));
+    if (!name) name = state.tpl.stem ? safeName(state.tpl.stem, 'document') + ' ' + (i + 1) : 'document ' + (i + 1);
+    out.push(unique(taken, name + outExt(state)));
   }
   return out;
 }
@@ -623,7 +648,8 @@ function problems() {
 async function peek() {
   var tab = window.open('', '_blank'), odd = {}, box = ui.peekSay; box.replaceChildren(); S.peeking = true; ui.peekBtn.disabled = true;
   try {
-    var data = await rowPdf(S.tpl, S.row, 'preview.pdf', odd), url = URL.createObjectURL(new Blob([data], { type: 'application/pdf' }));
+    var state = makeSnapshot(); state.odd = odd;
+    var data = await rowPdf(state.tpl, state.row, 'preview.pdf', odd, state), url = URL.createObjectURL(new Blob([data], { type: 'application/pdf' }));
     if (tab) tab.location.href = url; else download(new Blob([data], { type: 'application/pdf' }), L('preview.pdf', 'podglad.pdf'));
     S.peekUrl && URL.revokeObjectURL(S.peekUrl); S.peekUrl = url;
     oddTexts(odd).forEach(function (t) { box.appendChild(el('p', { class: 'msg warn', text: t })); });
@@ -633,8 +659,11 @@ async function peek() {
 
 async function make() {
   if (S.busy) return;
-  var tpl = S.tpl, r = range(), names = fileNames(), pdf = asPdf(), odd = {};
-  S.busy = true; S.stop = false; S.done = 0; S.out = null; S.outError = '';
+  forgetOutput();
+  var state = makeSnapshot(), tpl = state.tpl, r = range(state), names = fileNames(state), pdf = asPdf(state), odd = state.odd;
+  var mine = { turn: makeTurn, count: r.count }; makeJob = mine;
+  var current = function () { if (S.stop || mine.turn !== makeTurn || makeJob !== mine) throw fail('stopped'); };
+  S.busy = true; S.stop = false; S.done = 0;
   paintMake();
   try {
     if ((!pdf || tpl.kind === 'pdf') && r.count * tpl.size > MOST.out) throw fail('toomuch');
@@ -643,12 +672,12 @@ async function make() {
     var types = tpl.types.replace(/(application\/vnd\.openxmlformats-officedocument\.wordprocessingml\.)template(\.main\+xml)/, '$1document$2').replace(/(application\/vnd\.ms-word\.)template(\.macroEnabledTemplate\.main\+xml)/, '$1document.macroEnabled.main+xml');
     var enc = new TextEncoder(), files = [], total = 0;
     for (var i = 0; i < r.count; i++) {
-      if (S.stop) throw fail('stopped');
+      current();
       if (pdf) {
-        var made = await rowPdf(tpl, r.from - 1 + i, names[i], odd); total += made.length; if (total > MOST.out) throw fail('toomuch');
+        var made = await rowPdf(tpl, r.from - 1 + i, names[i], odd, state); current(); total += made.length; if (total > MOST.out) throw fail('toomuch');
         files.push({ name: names[i], data: made, store: true }); S.done = i + 1; paintProgress(); await pause(); continue;
       }
-      var rowIndex = r.from - 1 + i, value = function (name) { return valueOf(name, rowIndex); }, entries = [];
+      var rowIndex = r.from - 1 + i, value = function (name) { return valueOf(name, rowIndex, state); }, entries = [];
       for (var k = 0; k < tpl.list.length; k++) {
         var e = tpl.list[k];
         if (changed[e.name]) entries.push({ name: e.name, data: enc.encode(fillPart(changed[e.name].cut, value)) });
@@ -656,17 +685,20 @@ async function make() {
         else entries.push({ nameBytes: e.nameBytes, flags: e.flags, raw: zipRaw(tpl.bytes, e), method: e.method, crc: e.crc, usize: e.usize });
       }
       var doc = new Uint8Array(await (await zipMake(entries, null)).arrayBuffer());
+      current();
       total += doc.length;
       if (total > MOST.out) throw fail('toomuch');
       files.push({ name: names[i], data: doc, store: true });
       S.done = i + 1;
       if (i % 5 === 4 || i === r.count - 1) { paintProgress(); await pause(); }
     }
-    S.out = { odd: oddTexts(odd), count: files.length, names: names, single: files.length === 1 ? new Blob([files[0].data], { type: pdf ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }) : null, zip: files.length > 1 ? await zipMake(files, new Date()) : null, zipName: safeName(tpl.stem, 'documents') + L('-documents.zip', '-dokumenty.zip') };
+    var result = { odd: oddTexts(odd), count: files.length, names: names, single: files.length === 1 ? new Blob([files[0].data], { type: pdf ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }) : null, zip: files.length > 1 ? await zipMake(files, state.when) : null, zipName: safeName(tpl.stem, 'documents') + (state.zipSuffix || '-documents.zip') };
+    current(); S.out = result;
   } catch (e) {
     S.outError = e && e.code === 'stopped' ? 'stopped' : e && (e.code === 'toomuch' || e.code === 'big') ? 'toomuch' : e && (e.name === 'RangeError' || /alloc|memory/i.test(String(e.message))) ? 'memory' : (e && e.code) || 'broken';
   }
-  S.busy = false;
+  if (makeJob !== mine) return;
+  makeJob = null; S.busy = false;
   paintMake();
   if (S.out) ui.saveOut.focus();
 }
@@ -753,13 +785,13 @@ async function trySamples() {
 /* ---- loading ---- */
 
 async function loadTemplate(file) {
-  S.tplError = ''; S.out = null; S.outError = '';
+  S.tplError = ''; forgetOutput();
   try { S.tpl = await readTemplate(file); S.patternTouched = false; autoMap(); }
   catch (e) { S.tpl = null; S.tplError = e && e.code ? e.code : (e && (e.name === 'RangeError' || /alloc|memory/i.test(String(e.message))) ? 'memory' : 'broken'); }
   paintAll();
 }
 async function loadData(file) {
-  S.dataError = ''; S.out = null; S.outError = ''; S.from = ''; S.to = '';
+  S.dataError = ''; forgetOutput(); S.from = ''; S.to = '';
   try {
     S.data = await readData(file);
     if (S.data.kind === 'xlsx') { S.sheet = Math.max(0, S.data.sheets.findIndex(function (s) { return !s.hidden; })); await openSheet(S.sheet); }
@@ -768,6 +800,7 @@ async function loadData(file) {
   paintAll();
 }
 async function pickSheet(i) {
+  forgetOutput();
   S.sheet = i; S.dataError = ''; S.from = ''; S.to = '';
   try { await openSheet(i); autoMap(); }
   catch (e) { S.data.table = null; S.dataError = e && e.code ? e.code : 'broken'; }
@@ -903,7 +936,7 @@ function paintMatch() {
     var m = S.map[f.name], v = valueOf(f.name, S.row), state = m === 'keep' || m === undefined ? 'keep' : (v === '' && m !== 'empty' ? 'blank' : '');
     return el('li', { class: 'pair' + (state === 'keep' ? ' miss' : '') },
       el('code', { class: 'pair-name', text: tag(f.name) }),
-      chooser(L('Column for the field ', 'Kolumna dla pola ') + f.name, opts, m === undefined ? 'keep' : m, function (val) { S.map[f.name] = val; if (!S.patternTouched) S.pattern = defaultPattern(); S.out = null; S.outError = ''; paintMatch(); paintNames(); paintMake(); var b = ui.matchBox.querySelectorAll('.ch-btn')[tpl.fields.indexOf(f)]; if (b) b.focus(); }),
+      chooser(L('Column for the field ', 'Kolumna dla pola ') + f.name, opts, m === undefined ? 'keep' : m, function (val) { S.map[f.name] = val; if (!S.patternTouched) S.pattern = defaultPattern(); forgetOutput(); paintMatch(); paintNames(); paintMake(); var b = ui.matchBox.querySelectorAll('.ch-btn')[tpl.fields.indexOf(f)]; if (b) b.focus(); }),
       el('span', { class: 'pair-val' + (state ? ' ' + state : '') }, state === 'keep' ? L('no column', 'brak kolumny') : state === 'blank' ? L('(empty in this row)', '(puste w tym wierszu)') : m === 'empty' ? L('(empty)', '(puste)') : (v.length > 120 ? v.slice(0, 120) + '…' : v)));
   });
   box.appendChild(el('ul', { class: 'pairs' }, rows));
@@ -940,7 +973,7 @@ function paintNames() {
   else ui.rangeHint.textContent = L('The data is in rows ' + t.nums[0] + ' to ' + t.nums[t.rows.length - 1] + ' of the sheet. Now: rows ' + rowNo(r.from - 1) + ' to ' + rowNo(r.to - 1) + ', ' + docs + '.', 'Dane są w wierszach arkusza od ' + t.nums[0] + ' do ' + t.nums[t.rows.length - 1] + '. Teraz: wiersze od ' + rowNo(r.from - 1) + ' do ' + rowNo(r.to - 1) + ', ' + docs + '.');
 }
 function paintProgress() {
-  var r = range();
+  var r = makeJob ? { count: makeJob.count } : range();
   ui.bar.max = r.count || 1; ui.bar.value = S.done;
   ui.state.textContent = L('Making documents: ' + S.done + ' of ' + r.count + '.', 'Tworzę dokumenty: ' + S.done + ' z ' + r.count + '.');
 }
@@ -953,6 +986,9 @@ function paintMake() {
   if (pr.emptyCount) notes.push(el('p', { class: 'msg warn' }, L('Empty values: ' + pr.emptyCount + ', in sheet ' + plural(pr.emptyRows.length, 'row', 'rows') + ' ' + pr.emptyRows.join(', ') + (pr.more ? ' and more' : '') + '. In these places the documents will have nothing.', 'Puste wartości: ' + pr.emptyCount + ', w ' + plural(pr.emptyRows.length, 'wierszu', 'wierszach', 'wierszach') + ' arkusza ' + pr.emptyRows.join(', ') + (pr.more ? ' i dalszych' : '') + '. W tych miejscach w dokumentach nie będzie nic.')));
   if (pr.unused.length) notes.push(el('p', { class: 'hint', text: L('Columns that no field uses: ', 'Kolumny, których nie używa żadne pole: ') + pr.unused.slice(0, 12).join(', ') + (pr.unused.length > 12 ? ', …' : '') + '.' }));
   if (r.count && !pr.keep.length && !pr.emptyCount) notes.push(el('p', { class: 'msg good', text: L('Every field has a column and no value is empty.', 'Każde pole ma kolumnę i żadna wartość nie jest pusta.') }));
+  var state = Object.assign({}, S, { odd: {} }); fileNames(state);
+  for (var row = r.from - 1; row < r.to; row++) S.tpl.fields.forEach(function (f) { valueOf(f.name, row, state); });
+  oddTexts(state.odd).forEach(function (text) { notes.push(el('p', { class: 'msg warn', text: text })); });
   ui.notes.replaceChildren.apply(ui.notes, notes);
   ui.makeBtn.hidden = S.busy; ui.makeBtn.disabled = !r.count; ui.makeBtn.replaceChildren(icon('copy'), L('Make ' + r.count + ' ' + plural(r.count, 'document', 'documents'), 'Utwórz ' + r.count + ' ' + plural(r.count, 'dokument', 'dokumenty', 'dokumentów')));
   ui.stopBtn.hidden = !S.busy; ui.bar.hidden = !S.busy;
@@ -976,7 +1012,9 @@ function seg(legend, name, options, value, onpick) {
   }));
 }
 
+var drawnLang = null;
 function draw(body) {
+  if (drawnLang !== lang) forgetOutput(); drawnLang = lang;
   ui = {}; openList = null;
   // the sentence from the shared part is not true for this tool: it carries a library and fonts
   var sheet = root.querySelector('dialog.about'), old = L('It uses no code from other projects.', 'Nie ma w nim kodu z innych projektów.');
@@ -1001,7 +1039,7 @@ function draw(body) {
     el('p', { class: 'hint', text: L('A spreadsheet (XLSX) or a CSV file. The first row holds the names of the columns. Each next row gives one document.', 'Arkusz (XLSX) albo plik CSV. W pierwszym wierszu są nazwy kolumn. Każdy następny wiersz daje jeden dokument.') }),
     ui.dataIn, fileBox(ui.dataIn, L('Choose the data', 'Wybierz dane')), ui.dataBox), loadData);
 
-  ui.again = el('button', { class: 'btn quiet', type: 'button', hidden: true, onclick: function () { S.tpl = null; S.data = null; S.tplError = ''; S.dataError = ''; S.map = {}; S.out = null; S.outError = ''; S.pattern = ''; S.patternTouched = false; S.from = ''; S.to = ''; paintAll(); ui.first.focus(); } }, icon('bin'), L('Start over', 'Zacznij od nowa'));
+  ui.again = el('button', { class: 'btn quiet', type: 'button', hidden: true, onclick: function () { S.tpl = null; S.data = null; S.tplError = ''; S.dataError = ''; S.map = {}; forgetOutput(); S.pattern = ''; S.patternTouched = false; S.from = ''; S.to = ''; paintAll(); ui.first.focus(); } }, icon('bin'), L('Start over', 'Zacznij od nowa'));
   ui.first = el('button', { class: 'btn quiet', type: 'button', onclick: function () { trySamples(); } }, icon('copy'), L('Try it with the samples', 'Wypróbuj na wzorach'));
   var start = el('section', { class: 'card intro', 'aria-label': L('Samples', 'Wzory do pobrania') },
     el('p', { class: 'lead', text: L('One document for every row of a spreadsheet', 'Jeden dokument dla każdego wiersza arkusza') }),
@@ -1015,11 +1053,11 @@ function draw(body) {
   ui.matchCard = el('section', { class: 'card step', hidden: true, 'aria-labelledby': 'h3' }, el('h2', { id: 'h3', text: L('3. Fields and columns', '3. Pola i kolumny') }),
     el('p', { class: 'hint', text: L('Each field of the template gets the value of one column. Columns with the same name as a field are chosen for you.', 'Każde pole wzoru dostaje wartość z jednej kolumny. Kolumny o tej samej nazwie co pole są wybrane za Ciebie.') }), ui.matchBox);
 
-  ui.pattern = el('input', { class: 'in', type: 'text', id: 'pattern', autocomplete: 'off', spellcheck: 'false', maxlength: '200', oninput: function (e) { S.pattern = e.target.value; S.patternTouched = true; S.out = null; paintNames(); paintMake(); } });
+  ui.pattern = el('input', { class: 'in', type: 'text', id: 'pattern', autocomplete: 'off', spellcheck: 'false', maxlength: '200', oninput: function (e) { S.pattern = e.target.value; S.patternTouched = true; forgetOutput(); paintNames(); paintMake(); } });
   ui.namesBox = el('p', { class: 'names' });
-  ui.dates = seg(L('Dates', 'Daty'), 'dates', [['auto', L('As in the sheet', 'Jak w arkuszu')], ['dmy', '31.12.2026'], ['iso', '2026-12-31'], ['long', L('31 December 2026', '31 grudnia 2026')], ['mdy', '12/31/2026']], S.dates, async function (v) { S.dates = v; S.out = null; paintMatch(); paintNames(); paintMake(); });
-  ui.decimal = seg(L('Numbers', 'Liczby'), 'decimal', [[',', '1 234,50'], ['.', '1,234.50']], S.decimal || (lang === 'pl' ? ',' : '.'), function (v) { S.decimal = v; S.out = null; paintMatch(); paintNames(); paintMake(); });
-  var rangeIn = function (id, label, key) { return el('label', { class: 'num' }, el('span', { class: 'lab', text: label }), el('input', { class: 'in', type: 'text', inputmode: 'numeric', id: id, autocomplete: 'off', maxlength: '6', placeholder: key === 'from' ? L('first', 'pierwszy') : L('last', 'ostatni'), value: S[key] || '', oninput: function (e) { var n = parseInt(e.target.value.replace(/\D/g, ''), 10); S[key] = n >= 1 ? String(n) : ''; S.out = null; paintNames(); paintMake(); } })); };
+  ui.dates = seg(L('Dates', 'Daty'), 'dates', [['auto', L('As in the sheet', 'Jak w arkuszu')], ['dmy', '31.12.2026'], ['iso', '2026-12-31'], ['long', L('31 December 2026', '31 grudnia 2026')], ['mdy', '12/31/2026']], S.dates, async function (v) { S.dates = v; forgetOutput(); paintMatch(); paintNames(); paintMake(); });
+  ui.decimal = seg(L('Numbers', 'Liczby'), 'decimal', [[',', '1 234,50'], ['.', '1,234.50']], S.decimal || (lang === 'pl' ? ',' : '.'), function (v) { S.decimal = v; forgetOutput(); paintMatch(); paintNames(); paintMake(); });
+  var rangeIn = function (id, label, key) { return el('label', { class: 'num' }, el('span', { class: 'lab', text: label }), el('input', { class: 'in', type: 'text', inputmode: 'numeric', id: id, autocomplete: 'off', maxlength: '6', placeholder: key === 'from' ? L('first', 'pierwszy') : L('last', 'ostatni'), value: S[key] || '', oninput: function (e) { var n = parseInt(e.target.value.replace(/\D/g, ''), 10); S[key] = n >= 1 ? String(n) : ''; forgetOutput(); paintNames(); paintMake(); } })); };
   ui.rangeHint = el('p', { class: 'hint' });
   ui.namesCard = el('section', { class: 'card step', hidden: true, 'aria-labelledby': 'h4' }, el('h2', { id: 'h4', text: L('4. Names and details', '4. Nazwy i szczegóły') }),
     el('label', { class: 'lab', for: 'pattern', text: L('Names of the files', 'Nazwy plików') }), ui.pattern,
@@ -1038,8 +1076,8 @@ function draw(body) {
   ui.outNames = el('ul', { class: 'outnames' });
   ui.oddBox = el('div', { class: 'odd' });
   ui.outBox = el('div', { class: 'out', hidden: true }, ui.outText, ui.saveOut, ui.outNames, ui.oddBox);
-  ui.format = seg(L('Save as', 'Zapisz jako'), 'format', [['docx', 'Word (DOCX)'], ['pdf', 'PDF']], S.format, function (v) { S.format = v; S.out = null; S.outError = ''; paintNames(); paintMake(); });
-  ui.flat = seg(L('Fields in the documents', 'Pola w dokumentach'), 'flat', [['flat', L('Turn into plain text', 'Zamień na zwykły tekst')], ['form', L('Leave a form to edit', 'Zostaw formularz do edycji')]], S.flat ? 'flat' : 'form', function (v) { S.flat = v === 'flat'; S.out = null; S.outError = ''; paintMake(); });
+  ui.format = seg(L('Save as', 'Zapisz jako'), 'format', [['docx', 'Word (DOCX)'], ['pdf', 'PDF']], S.format, function (v) { S.format = v; forgetOutput(); paintNames(); paintMake(); });
+  ui.flat = seg(L('Fields in the documents', 'Pola w dokumentach'), 'flat', [['flat', L('Turn into plain text', 'Zamień na zwykły tekst')], ['form', L('Leave a form to edit', 'Zostaw formularz do edycji')]], S.flat ? 'flat' : 'form', function (v) { S.flat = v === 'flat'; forgetOutput(); paintMake(); });
   ui.pdfHint = el('p', { class: 'hint', hidden: true, text: L('The tool lays out the pages by itself, so a PDF can differ a little from the look in Word. Open one row in step 3 to see it first.', 'Narzędzie samo układa strony, więc PDF może się trochę różnić od wyglądu w Wordzie. Najpierw otwórz jeden wiersz w kroku 3 i zobacz.') });
   ui.makeCard = el('section', { class: 'card step', hidden: true, 'aria-labelledby': 'h5' }, el('h2', { id: 'h5', text: L('5. Documents', '5. Dokumenty') }), ui.format, ui.pdfHint, ui.flat, ui.notes, el('div', { class: 'row' }, ui.makeBtn, ui.stopBtn), ui.bar, ui.state, ui.outErr, ui.outBox);
 

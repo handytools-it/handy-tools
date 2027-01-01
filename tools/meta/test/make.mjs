@@ -405,3 +405,77 @@ export function encryptedPdf() {
   p.set(cat, `<< /Type /Catalog /Pages ${pages} 0 R /Metadata ${meta} 0 R >>`);
   return p.build({ root: cat, extra: ` /Encrypt ${enc} 0 R` });
 }
+
+/* ---- Byte-erasure regressions; no image encoder or browser needed ---- */
+export function eraseExif(le, value = 'Ewa') {
+  const nested = buildExif(le, { main: [[0x013B, 2, 'Thumbnail-Ewa-Only']] });
+  const thumb = Buffer.concat([Buffer.from([255, 216]), seg(0xE1, Buffer.concat([Buffer.from('Exif\0\0'), nested])), Buffer.from([255, 218, 0, 2, 31, 32, 33, 255, 217])]);
+  return buildExif(le, {
+    main: [[0x0112, 3, [6]], [0x013B, 2, value], [0x9990, 1, [217]], [0x9991, 3, [0xDCBA]], [0x9992, 4, [0xD4C3B2A1]]],
+    more: [[0x927C, 7, Buffer.from('MAKER-KEEP-0123456789')], [0x9003, 2, '2026:04:10 09:30:00']],
+    interop: [[1, 2, 'R98']],
+    gps: [[1, 2, 'N'], [2, 5, [[51, 1], [45, 1], [3992, 100]]], [3, 2, 'E'], [4, 5, [[18, 1], [5, 1], [2767, 100]]]],
+    thumb
+  });
+}
+
+export function eraseImage(fmt, tiff) {
+  if (fmt === 'jpeg') return Buffer.concat([Buffer.from([255, 216]), seg(0xE1, Buffer.concat([Buffer.from('Exif\0\0'), tiff])), Buffer.from([255, 218, 0, 2, 71, 72, 73, 255, 217])]);
+  if (fmt === 'png') {
+    const plain = png(3, 2, Buffer.from(Array.from({ length: 18 }, (_, i) => i * 11)));
+    return Buffer.concat([plain.subarray(0, 33), pngChunk('eXIf', tiff), plain.subarray(33)]);
+  }
+  const chunk = (name, data) => { const h = Buffer.alloc(8); h.write(name); h.writeUInt32LE(data.length, 4); return Buffer.concat([h, data, Buffer.alloc(data.length & 1)]); };
+  const vx = Buffer.alloc(10); vx[0] = 8;
+  const body = Buffer.concat([chunk('VP8X', vx), chunk('EXIF', tiff), chunk('VP8 ', Buffer.from('UNCHANGED-IMAGE-DATA'))]);
+  const h = Buffer.from('RIFF0000WEBP'); h.writeUInt32LE(body.length + 4, 4);
+  return Buffer.concat([h, body]);
+}
+
+export function historyPdf(shared = false) {
+  const p = new Pdf(), cat = p.alloc(), pages = p.alloc(), page = p.alloc();
+  const val = p.add('(Indirect-Ewa-Old)');
+  const info = p.add(`<< /Author ${val} 0 R /Producer (KeepProducer) >>`);
+  const meta = p.add('<< /Type /Metadata /Subtype /XML >>', buildXmp({ author: 'Historical-Ewa-XMP' }));
+  const contents = p.add('<< >>', 'q 0.3 0.4 0.5 rg 10 10 40 40 re f Q\n');
+  p.set(cat, `<< /Type /Catalog /Pages ${pages} 0 R /Metadata ${meta} 0 R${shared ? ` /SharedValue ${val} 0 R /SharedMetadata ${meta} 0 R` : ''} >>`);
+  p.set(pages, `<< /Type /Pages /Kids [${page} 0 R] /Count 1 >>`);
+  p.set(page, `<< /Type /Page /Parent ${pages} 0 R /MediaBox [0 0 100 100] /Contents ${contents} 0 R >>`);
+  const first = p.build({ root: cat, info });
+  const prev = Number(/startxref\n(\d+)/.exec(first.toString('latin1'))[1]);
+  // A new Catalog and Info leave the previous Info and Metadata objects orphaned.
+  const newInfo = p.objs.length + 1, newMeta = newInfo + 1;
+  const xml = buildXmp({ author: 'Current-Ewa-XMP' });
+  const objs = [
+    [cat, Buffer.from(`<< /Type /Catalog /Pages ${pages} 0 R /Metadata ${newMeta} 0 R${shared ? ` /SharedValue ${val} 0 R /SharedMetadata ${meta} 0 R` : ''} >>`)],
+    [newInfo, Buffer.from(`<< /Author ${val} 0 R /Producer (KeepProducer) >>`)],
+    [newMeta, Buffer.concat([Buffer.from(`<< /Type /Metadata /Subtype /XML /Length ${xml.length} >>\nstream\n`), xml, Buffer.from('\nendstream')])]
+  ];
+  let at = first.length, xref = 'xref\n';
+  const parts = [first];
+  for (const [id, body] of objs) {
+    xref += `${id} 1\n${String(at).padStart(10, '0')} 00000 n \n`;
+    const b = Buffer.concat([Buffer.from(`${id} 0 obj\n`), body, Buffer.from('\nendobj\n')]); parts.push(b); at += b.length;
+  }
+  parts.push(Buffer.from(`${xref}trailer\n<< /Size ${newMeta + 1} /Root ${cat} 0 R /Info ${newInfo} 0 R /Prev ${prev} >>\nstartxref\n${at}\n%%EOF\n`));
+  return Buffer.concat(parts);
+}
+
+export function eraseJpegMetadata() {
+  return Buffer.concat([
+    Buffer.from([255, 216]),
+    seg(0xE1, Buffer.concat([Buffer.from('Exif\0\0'), buildExif(true, { main: [[0x13B, 2, 'Erase-Author']] })])),
+    seg(0xE1, Buffer.concat([Buffer.from('http://ns.adobe.com/xap/1.0/\0'), buildXmp({ author: 'Erase-Author' })])),
+    seg(0xED, Buffer.concat([Buffer.from('Photoshop 3.0\0'), buildIptc('Erase-Author')])),
+    seg(0xFE, Buffer.from('Erase-JPEG-Comment')),
+    Buffer.from([255, 218, 0, 2, 71, 72, 73, 255, 217])
+  ]);
+}
+
+export function dirForAlias(le, pos, len) {
+  const b = Buffer.alloc(18);
+  const w16 = (v, at) => le ? b.writeUInt16LE(v, at) : b.writeUInt16BE(v, at);
+  const w32 = (v, at) => le ? b.writeUInt32LE(v, at) : b.writeUInt32BE(v, at);
+  w16(1, 0); w16(0x9998, 2); w16(7, 4); w32(len, 6); w32(pos, 10);
+  return b;
+}
