@@ -159,16 +159,17 @@ function loads(url) {
 function takePictures(files) {
   var list = cards(), all = Array.prototype.slice.call(files), take = all.slice(0, FILES), bad = all.length - take.length, used = {}, rest = [];
   var put = function (key, url) { if (S.pics[key]) URL.revokeObjectURL(S.pics[key]); S.pics[key] = url; used[key] = 1; };
-  var jobs = take.map(function (f) {
+  var jobs = take.map(function (f, i) {
     if (!/^image\//.test(f.type) || f.size > FILE_MB * 1e6) { bad++; return null; }
     var url = URL.createObjectURL(f);
     return loads(url).then(function (ok) {
       if (!ok) { URL.revokeObjectURL(url); bad++; return; }
       var key = keyByName(f.name, list);
-      if (key !== null && !used[key]) put(key, url); else rest.push(url);
+      if (key !== null && !used[key]) put(key, url); else rest[i] = url;
     });
   });
   return Promise.all(jobs).then(function () {
+    rest = rest.filter(Boolean);
     // pictures whose names say nothing go to the cards that are still free, in the order of the cards
     list.forEach(function (c) { if (rest.length && !used[c.key]) put(c.key, rest.shift()); });
     rest.forEach(function (u) { URL.revokeObjectURL(u); bad++; });
@@ -236,7 +237,8 @@ function startQuiz() {
   S.quizNote = ''; drawWarm(); ui.warm.querySelector('#lo').focus();
 }
 function checkRange() {
-  var z = S.quiz, lo = readNum(ui.lo.value), hi = readNum(ui.hi.value);
+  var z = S.quiz; if (z.told) return;
+  var lo = readNum(ui.lo.value), hi = readNum(ui.hi.value);
   S.quizNote = isNaN(lo) || isNaN(hi) ? L('Type two numbers: the smallest and the largest value you think possible.', 'Wpisz dwie liczby: najmniejszą i największą wartość, jaką uważasz za możliwą.')
     : lo > hi ? L('The first number has to be the smaller one.', 'Pierwsza liczba ma być mniejsza.') : '';
   if (S.quizNote) { ui.qnote.textContent = S.quizNote; return; }

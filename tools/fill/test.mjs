@@ -358,4 +358,29 @@ section('Telefon i język polski');
   await t.context.close();
 }
 
+section('Spóźniony odczyt wzoru i reset');
+for (const broken of [false, true]) {
+  const t = await open(FILE, {lang:'en'}), page = t.page;
+  await setTpl(page, 'umowa.docx'); await setData(page, 'dane.xlsx'); await ready(page);
+  await page.evaluate(() => {
+    const read = File.prototype.arrayBuffer;
+    File.prototype.arrayBuffer = function () {
+      if (this.name !== 'slow.docx') return read.call(this);
+      window.templateWaiting = true;
+      return new Promise((ok, no) => { window.releaseTemplateRead = () => { read.call(this).then(ok, no); }; });
+    };
+  });
+  const slow = () => page.locator('#template').setInputFiles({name:'slow.docx', mimeType:'application/octet-stream', buffer:broken ? Buffer.from('broken') : TPL});
+  await slow(); await page.waitForFunction(() => window.templateWaiting);
+  check('w czasie odczytu wzoru tworzenie i podgląd są zablokowane', await page.locator('#make').isDisabled() && await page.locator('#peek').isDisabled());
+  await setTpl(page, 'wzor.dotx'); await page.waitForFunction(() => !document.getElementById('tool').shadowRoot.querySelector('#make').disabled);
+  await page.evaluate(() => window.releaseTemplateRead()); await sleep(350);
+  check('starszy wzór lub jego błąd nie zastępuje nowego: ' + broken, (await tplMsg(page)).includes('wzor.dotx') && !(await tplMsg(page)).includes('slow.docx') && await page.locator('#make').isEnabled());
+  await slow();
+  await page.locator('.intro .btn', {hasText:'Start over'}).click();
+  await page.evaluate(() => window.releaseTemplateRead()); await sleep(350);
+  check('reset unieważnia odczyt lub błąd wzoru: ' + broken, await page.locator('#make').isHidden() && !(await tplMsg(page)).includes('slow.docx') && await page.locator('.intro .btn', {hasText:'Start over'}).isHidden());
+  await t.context.close();
+}
+
 await done();

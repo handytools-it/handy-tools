@@ -416,6 +416,7 @@ function serializeState(room, viewer) {
     code: room.code,
     scale: room.scale,
     phase: room.phase,
+    roundNo: room.roundNo,
     hasPassword: room.passwordHash !== null,
     me: {
       id: viewer.id,
@@ -723,6 +724,7 @@ export async function start(options = {}) {
       scale: body.scale,
       passwordHash,
       phase: 'voting',
+      roundNo: 1,
       hostId: '',
       seq: 0,
       createdAt,
@@ -995,6 +997,10 @@ export async function start(options = {}) {
 
     switch (body.type) {
       case 'vote': {
+        if (body.roundNo !== undefined && body.roundNo !== room.roundNo) {
+          sendJson(res, 409, { error: 'stale_round' });
+          return;
+        }
         if (room.phase !== 'voting') {
           sendJson(res, 409, { error: 'round_revealed' });
           return;
@@ -1056,6 +1062,7 @@ export async function start(options = {}) {
           return;
         }
         room.phase = 'voting';
+        room.roundNo++;
         for (const p of room.people.values()) {
           p.vote = null;
         }
@@ -1079,6 +1086,7 @@ export async function start(options = {}) {
         }
         if (room.scale !== body.scale) {
           room.scale = body.scale;
+          room.roundNo++;
           for (const p of room.people.values()) {
             p.vote = null;
           }

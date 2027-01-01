@@ -187,6 +187,29 @@ section('Własne obrazki');
   await page.screenshot({ path: path.join(SHOTS, 'deck-wlasne-obrazki.png'), fullPage: true });
   await page.locator('#drop').click();
   check('„Back to the drawings” przywraca rysunki i chowa się', Object.values(await kinds()).every((x) => x === 'drawing') && await page.locator('#drop').isHidden() && await page.locator('.side .msg').innerText() === '');
+  // Wymuszona odwrotna kolejność zakończenia odczytów.
+  await page.evaluate(() => {
+    const descriptor = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');
+    const create = URL.createObjectURL, files = {}, pending = [];
+    window.pictureReads = {release() { window.pictureReads.restore(); pending.splice(0).forEach((go) => go()); }};
+    URL.createObjectURL = (file) => { const url = create.call(URL, file); files[url] = file.name; return url; };
+    Object.defineProperty(HTMLImageElement.prototype, 'src', {...descriptor, set(url) {
+      if (files[url] === 'first.png') pending.push(() => descriptor.set.call(this, url));
+      else { if (files[url] === 'second.png') this.addEventListener('load', () => { window.pictureReads.secondDone = true; }, {once:true}); descriptor.set.call(this, url); }
+    }});
+    window.pictureReads.restore = () => { URL.createObjectURL = create; Object.defineProperty(HTMLImageElement.prototype, 'src', descriptor); };
+  });
+  await page.locator('input[type=file]').setInputFiles([file('first.png', png(8,8,[200,20,20])), file('second.png', png(8,8,[20,20,200]))]);
+  await page.waitForFunction(() => window.pictureReads.secondDone);
+  await page.evaluate(() => window.pictureReads.release());
+  await page.locator('#drop').waitFor({state:'visible'});
+  const colours = await inTool(page, async (root) => {
+    const images = [...root.querySelectorAll('.deckgrid .pc img')].slice(0,2);
+    return Promise.all(images.map(async (img) => { await img.decode(); const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d'); ctx.drawImage(img,0,0); return [...ctx.getImageData(0,0,1,1).data].slice(0,3).join(','); }));
+  });
+  check('nienazwane obrazki zachowują kolejność plików przy odwrotnym odczycie', colours.join('|') === '200,20,20|20,20,200');
+  await page.evaluate(() => window.pictureReads.restore());
+  await page.locator('#drop').click();
   // obrazek SVG z kodem w środku: kod się nie wykonuje
   await page.locator('input[type=file]').setInputFiles([file('1.svg', '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" onload="window.hacked=1"><script>window.hacked=1</script><rect width="20" height="20" fill="red"/></svg>')]);
   await page.locator('#drop').waitFor({ state: 'visible', timeout: 8000 });
@@ -255,6 +278,8 @@ section('Rozgrzewka');
     if (i === 0) {
       check('Enter w polu sprawdza; pola pokazują, jak liczby zostały odczytane', (await page.locator('#lo').inputValue()).replace(',', '') === '1000' && (await page.locator('#hi').inputValue()).replace(',', '') === '10000.5', await page.locator('#hi').inputValue());
       check('po sprawdzeniu: źródło odpowiedzi i fokus na „Next question”', (await page.locator('.told .hint').innerText()).length > 3 && await inTool(page, (root) => root.activeElement.id) === 'next');
+      await page.locator('#lo').press('Enter'); await page.locator('#hi').press('Enter');
+      check('powtórny Enter zachowuje odpowiedź', await page.locator('.told').innerText() === told);
     }
     if (i === 4) { await page.locator('#lang').click(); check('zmiana języka w połowie rundy: to samo pytanie, wynik zostaje', (await page.locator('.qn').first().innerText()) === 'Pytanie 5 z 10' && await page.locator('.told').count() === 1); await page.locator('#lang').click(); }
     await page.locator('#next').click();

@@ -1,7 +1,7 @@
 {
   "id": "meta",
   "file": "meta.html",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "date": "2027-01-01",
   "title": "Handy Meta",
   "description": "Shows the metadata of a photo, a PDF or an Office document and lets you change it or add your own. The files stay on your device.",

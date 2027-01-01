@@ -1406,7 +1406,9 @@ function xmpRemoveNode(parent, child) {
 
 function xmpWriteContainer(container, kind, val, isCreator, origCount) {
   if (kind === 'alt') {
-    container.kids = [{ type: 'el', name: 'rdf:li', attrs: [{ name: 'xml:lang', val: 'x-default' }], kids: [{ type: 'text', val: String(val) }] }];
+    var first = xmlEls(container)[0];
+    if (first) xmlSetText(first, val);
+    else container.kids.push({ type: 'el', name: 'rdf:li', attrs: [{ name: 'xml:lang', val: 'x-default' }], kids: [{ type: 'text', val: String(val) }] });
     return;
   }
   var items;

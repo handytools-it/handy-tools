@@ -1,7 +1,7 @@
 {
   "id": "pdf",
   "file": "pdf.html",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "date": "2027-01-01",
   "title": "Handy PDF",
   "description": "Joins and splits PDF files, puts pages in a new order, turns and removes them. The files stay on your device.",

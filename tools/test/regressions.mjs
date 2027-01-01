@@ -1,6 +1,9 @@
 // Regresje uruchamiane także w samym Node, gdy Chrome nie może wystartować.
 // Małe, zmyślone dane; bez sieci i bez nowych bibliotek.
 import vm from 'node:vm';
+import assert from 'node:assert/strict';
+import { pathToFileURL } from 'node:url';
+import { form } from '../fill/test/form.mjs';
 import { readFileSync } from 'node:fs';
 import { deflateRawSync, deflateSync } from 'node:zlib';
 import { Pdf, png } from '../slim/test/make.mjs';
@@ -51,6 +54,46 @@ export async function fillRegressions(check) {
     await Promise.all(both);
     check('Node: nazwa arkusza i dane są zawsze z ostatniego wyboru', waiting === true && vm.runInContext("S.sheet === 1 && S.data.table.rows[0][0] === 'sheet 1' && !S.reading", x));
   }
+
+  check('Node: cellText omija datę w formacie warunkowym, zachowuje daty i czas', run(`
+    var book = { formats: ['[>=1000]yyyy-mm-dd;0', 'yyyy-mm-dd', '[$-409]yyyy-mm-dd', '[h]:mm'] }, how = { dates:'auto', decimal:'.' };
+    cellText({v:'125',s:0}, book, how) === '125' && cellText({v:'46000',s:1}, book, how) === dateByCode(46000, 'yyyy-mm-dd', false) &&
+    cellText({v:'46000',s:2}, book, how) === cellText({v:'46000',s:1}, book, how) && cellText({v:'1.5',s:3}, book, how) === '36:00'`));
+  for (const oldFails of [false, true]) {
+    const x = context('fill'); let finish, fail;
+    x.paintAll = x.autoMap = () => {};
+    x.readTemplate = (name) => name === 'old' ? new Promise((ok, no) => { finish = ok; fail = no; }) : Promise.resolve({name});
+    const first = x.loadTemplate('old');
+    let made = false; x.makeSnapshot = () => { made = true; throw Error('should be blocked'); };
+    await x.make();
+    check('Node: tworzenie zablokowane podczas odczytu wzoru', !made && x.S.templateReading);
+    await x.loadTemplate('new');
+    if (oldFails) fail(Error('old')); else finish({name:'old'});
+    await first;
+    check('Node: starszy wynik/błąd wzoru nie zastępuje nowego: ' + oldFails, x.S.tpl.name === 'new' && !x.S.tplError && !x.S.templateReading);
+    const pending = x.loadTemplate('old');
+    // Ten sam handler resetu co w interfejsie, z zastąpionym rysowaniem.
+    x.ui.first = {focus() {}};
+    const reset = source('fill/src/fill.js').match(/ui\.again = el\('button'.*?onclick: function \(\) \{ (.*?) \} \}, icon/)[1];
+    vm.runInContext(reset, x);
+    if (oldFails) fail(Error('old')); else finish({name:'old'});
+    await pending;
+    check('Node: reset unieważnia odczyt i błąd wzoru: ' + oldFails, x.S.tpl === null && !x.S.tplError && !x.S.templateReading);
+  }
+  {
+    const x = context('fill');
+    vm.runInContext(source('pdf/vendor/pdf-lib.js') + '\n' + source('kit/pdfcore.js') + '\n' + source('kit/ttf.js') + '\n' + source('kit/zip.js'), x);
+    x.atob = (s) => Buffer.from(s, 'base64').toString('latin1');
+    x.document = {getElementById: () => ({textContent:'\n' + source('fill/fonts/fonts.txt')})};
+    for (const [value, expected, warn] of [['AB','AB',false], [' A-B ','A-B',false], ['a b',null,true], ['kRAKOW','Kraków',false], ['Ж',null,true], ['Дом','Дом',false], ['',null,false]]) {
+      const tpl = {bytes:new Uint8Array(form({options:['A-B','AB','Kraków','Дом','Кот']}))}, odd = {};
+      const bytes = await x.fillPdf(tpl, (name) => name === 'Miasto' ? value : null, 2, odd, false);
+      const saved = await x.pdfOpen(bytes), selected = saved.getForm().getDropdown('Miasto').getSelected();
+      check('Node: lista PDF: ' + JSON.stringify(value), (expected === null ? selected.length === 0 : selected[0] === expected) && !!odd.option === warn);
+    }
+  }
+  await tableRegressions(check);
+  await deckRegressions(check);
 
   // Zatrzymanie na await w tworzeniu dokumentu lub końcowego ZIP.
   for (const mode of ['docx', 'pdf', 'form']) {
@@ -228,4 +271,107 @@ export async function slimPdfRegressions(check) {
     if (oldSelf === undefined) delete globalThis.self; else globalThis.self = oldSelf;
     if (oldWorker === undefined) delete globalThis.pdfjsWorker; else globalThis.pdfjsWorker = oldWorker;
   }
+}
+
+// Wąski DOM dla zmyślonych XML testu; układ, fonty i zapis PDF są prawdziwe.
+function testDom(xml) {
+  const root = {nodeName:'#document', children:[], textContent:''}, stack = [root];
+  for (const token of xml.match(/<[^>]+>|[^<]+/g) || []) {
+    if (token.startsWith('</')) { stack.pop(); continue; }
+    if (!token.startsWith('<')) { for (const e of stack) e.textContent += token; continue; }
+    const attrs = Object.fromEntries([...token.matchAll(/([\w:]+)="([^"]*)"/g)].map((m) => [m[1],m[2]]));
+    const e = {nodeName:token.match(/^<([^\s/>]+)/)[1], children:[], textContent:'', getAttribute:(k) => attrs[k] ?? null,
+      getElementsByTagName(k) { return this.children.flatMap((c) => (c.nodeName === k ? [c] : []).concat(c.getElementsByTagName(k))); }};
+    const parent = stack.at(-1), last = parent.children.at(-1);
+    if (last) last.nextElementSibling = e; else parent.firstElementChild = e;
+    parent.children.push(e); if (!token.endsWith('/>')) stack.push(e);
+  }
+  return root.firstElementChild;
+}
+async function tableRegressions(check) {
+  const c = context('fill');
+  vm.runInContext(source('pdf/vendor/pdf-lib.js') + '\n' + source('kit/zip.js') + '\n' + source('kit/ttf.js') + '\n' + source('kit/docpdf.js'), c);
+  c.atob = (s) => Buffer.from(s, 'base64').toString('latin1');
+  c.document = {getElementById: () => ({textContent:'\n' + source('fill/fonts/fonts.txt')})};
+  c.DOMParser = class { parseFromString(xml) { return {documentElement:testDom(xml), getElementsByTagName:() => []}; } };
+  const para = (text) => '<w:p><w:r><w:t>' + text + '</w:t></w:r></w:p>';
+  const text = Array.from({length:160}, (_, i) => 'LINE' + i);
+  for (const mode of ['long','lines','short','exact','exact-small','exact-fit','merged','merged-fit','horizontal','after-text', ...[55,56,57,58,59,60].flatMap((n) => ['headed-' + n, 'headed-plain-' + n, 'headed-page-' + n])]) {
+    let drawn = [];
+    const original = c.fontInto;
+    c.fontInto = (doc, f) => { const font = original(doc, f), encode = font.encodeText; font.encodeText = (t) => { drawn.push(t); return encode.call(font, t); }; return font; };
+    const lines = ['short','exact-fit','merged-fit'].includes(mode) ? text.slice(0,20) : mode.startsWith('headed-page') ? text.slice(0,+mode.slice(-2)) : text;
+    const prop = '<w:trPr><w:cantSplit/>' + (mode.startsWith('exact') ? '<w:trHeight w:val="' + (mode === 'exact' ? '20000' : mode === 'exact-fit' ? '6000' : '100') + '" w:hRule="exact"/>' : '') + '</w:trPr>';
+    const cell = '<w:tc><w:tcPr>' + (mode.startsWith('merged') ? '<w:vMerge w:val="restart"/>' : mode === 'horizontal' ? '<w:gridSpan w:val="2"/>' : '') + '</w:tcPr>' + (mode === 'lines' ? '<w:p><w:r>' + lines.map((s) => '<w:t>' + s + '</w:t>').join('<w:br/>') + '</w:r></w:p>' : lines.map(para).join('')) + '</w:tc>';
+    const tail = mode.startsWith('merged') ? '<w:tr><w:tc><w:tcPr><w:vMerge/></w:tcPr><w:p/></w:tc></w:tr>' : '';
+    const xml = '<w:document><w:body>' + ((mode === 'short' || mode === 'after-text' || mode.startsWith('headed')) ? Array.from({length:+(mode.match(/\d+$/) || [50])[0]}, () => para('BEFORE')).join('') : '') +
+      '<w:tbl><w:tblGrid><w:gridCol w:w="5000"/>' + (mode === 'horizontal' ? '<w:gridCol w:w="5000"/>' : '') + '</w:tblGrid>' + (mode.startsWith('headed') ? '<w:tr><w:trPr><w:tblHeader/></w:trPr><w:tc>' + para('HEAD') + '</w:tc></w:tr><w:tr><w:tc>' + para('SMALL') + '</w:tc></w:tr>' : '') + '<w:tr>' + (mode.startsWith('headed-plain') ? '' : prop) + cell + '</w:tr>' + tail + '</w:tbl><w:sectPr/></w:body></w:document>';
+    const src = {text:async (n) => n === 'word/document.xml' ? xml : undefined};
+    const got = await c.docToPdf(src, await c.docRead(src.text), 'Test');
+    const pdf = await c.PDFLib.PDFDocument.load(got.bytes);
+    const perPage = [];
+    const ys = pdf.getPages().flatMap((page) => {
+      const streams = page.node.Contents();
+      const content = Array.from({length:streams.size()}, (_, i) => Buffer.from(c.PDFLib.decodePDFRawStream(pdf.context.lookup(streams.get(i))).decode()).toString()).join('\n');
+      perPage.push((content.match(/ Tj/g) || []).length);
+      return [...content.matchAll(/[-\d.]+ ([-\d.]+) Td/g)].map((m) => +m[1]);
+    });
+    if (mode === 'exact' || mode === 'exact-small' || mode === 'merged') check('Node: tabela ' + mode + ' ostrzega o niebezpiecznym układzie', got.notes.other.includes('tight'));
+    else check('Node: tabela ' + mode + ' zachowuje każdą linię w granicach stron', lines.every((line) => drawn.filter((s) => s === line).length === 1) && ys.every((y) => y >= 70 && y <= 772) && !got.notes.other.includes('tight') && (mode !== 'short' || got.pages === 2 && perPage.join() === '50,20'));
+    c.fontInto = original;
+  }
+}
+async function deckRegressions(check) {
+  const c = context('deck'); let draws = 0;
+  c.drawWarm = () => draws++; c.ui = {lo:{value:'0'},hi:{value:'10'},warm:{querySelector:() => ({focus() {}})}};
+  c.S.quiz = {list:[{v:5}], i:0, got:[], told:false};
+  c.checkRange(); c.checkRange();
+  check('Node: ponowne checkRange nie dopisuje odpowiedzi ani nie rysuje', c.S.quiz.got.length === 1 && draws === 1);
+  c.refresh = () => {}; const revoked = [];
+  c.URL = {createObjectURL:(f) => f.name, revokeObjectURL:(u) => revoked.push(u)};
+  c.loads = (u) => new Promise((ok) => setTimeout(() => ok(u !== 'bad.png'), u === 'first.png' ? 30 : 1));
+  const cards = c.cards();
+  await c.takePictures(['first.png','bad.png','second.png','13.png'].map((name) => ({name,type:'image/png',size:10})));
+  check('Node: obrazki według kolejności plików, dopasowanie nazw i błędy zachowane', c.S.pics[cards[0].key] === 'first.png' && c.S.pics[cards[1].key] === 'second.png' && c.S.pics[cards.find((x) => x.v === '13').key] === '13.png' && revoked.includes('bad.png'));
+}
+export async function roomRegressions(check) {
+  const server = readFileSync(new URL('../../rooms/server.mjs', import.meta.url), 'utf8');
+  const c = vm.createContext({});
+  c.person = {id:'p', name:'Person', seq:1, observer:false, vote:null, streams:new Set()};
+  c.room = {id:'r', code:'123', phase:'voting', scale:'fib', roundNo:1, hostId:'p', passwordHash:null, people:new Map([['p',c.person]])};
+  c.SCALES = {fib:{cards:['5','8']}}; c.EXTRA_CARDS = ['?','break']; c.isHost = true; c.res = {};
+  let broadcasts = 0, response;
+  c.broadcastState = () => broadcasts++;
+  c.sendJson = (res, status, data) => { response = {status,data}; };
+  vm.runInContext(server.slice(server.indexOf('function serializeState('), server.indexOf('export async function start(')) +
+    'function action(body) { switch (body.type) {' + server.slice(server.indexOf("      case 'vote':"), server.indexOf("      case 'observer':")) +
+    server.slice(server.indexOf("      case 'next_round':"), server.indexOf("      case 'scale':")) + '}}', c);
+  c.action({type:'vote',card:'5',roundNo:1});
+  const before = response.data.state;
+  check('Node: głos bieżącej rundy i pola odpowiedzi', response.status === 200 && response.data.ok && before.roundNo === 1 && before.me.card === '5' && before.people[0].voted && typeof before.no === 'number' && before.summary === null);
+  c.action({type:'next_round'});
+  check('Node: nowa runda zwiększa numer i czyści głosy', response.status === 200 && response.data.state.roundNo === 2 && c.person.vote === null);
+  const count = broadcasts;
+  c.action({type:'vote',card:'8',roundNo:1});
+  check('Node: spóźniony głos nie zmienia ani nie rozsyła stanu', response.status === 409 && response.data.error === 'stale_round' && c.person.vote === null && broadcasts === count);
+  c.action({type:'vote',card:'8'});
+  check('Node: głos starej karty przeglądarki bez numeru działa', response.status === 200 && response.data.state.me.card === '8' && response.data.state.no > before.no);
+  const client = readFileSync(new URL('../../rooms/src/room.js', import.meta.url), 'utf8');
+  const x = vm.createContext({S:{roomId:'r',token:'t',state:{roundNo:1,me:{card:null}}}});
+  const calls = [], messages = []; let fresh = null;
+  x.apiJson = async (path, method, body) => { calls.push({path,method,body}); return method === 'POST' ? {status:409,data:{error:'stale_round'}} : {ok:true,data:{state:{roundNo:2}}}; };
+  x.toast = (s) => messages.push(s); x.applyRoomState = (s) => { fresh = s; }; x.errorText = (s) => s;
+  vm.runInContext(client.slice(client.indexOf('function sendAction('), client.indexOf('function enterRoom(')) +
+    'function choose(c) {' + client.match(/var nextCard =[^\n]*\n\s*sendAction\([^\n]*/)[0].replace('sendAction(', 'return sendAction(') + '}', x);
+  await x.choose({code:'5'});
+  check('Node: klient wysyła numer i cicho odświeża stan po 409', calls[0].body.roundNo === 1 && calls[0].body.card === '5' && calls[1].method === 'GET' && calls[1].path.endsWith('/state') && fresh.roundNo === 2 && messages.length === 0);
+  x.apiJson = async () => ({status:409,data:{error:'round_revealed'}});
+  await x.sendAction({type:'vote',card:'5'});
+  check('Node: inne błędy klienta zachowują komunikat', messages.join() === 'round_revealed');
+}
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  let count = 0;
+  const check = (name, value) => { assert.ok(value, name); count++; };
+  await fillRegressions(check); await roomRegressions(check); await slimRegressions(check); await slimPdfRegressions(check);
+  console.log('Node regressions: ' + count + ' checks passed.');
 }

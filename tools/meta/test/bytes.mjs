@@ -1,5 +1,6 @@
 // Exercise the actual readers and writers in Node, without a DOM or a browser.
 import vm from 'node:vm';
+import { pathToFileURL } from 'node:url';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as M from './make.mjs';
@@ -134,6 +135,19 @@ export async function byteTests() {
     ok(c.exifRead(chainOut).ifds.IFD1.next === chain.length, 'IFD1 next link retained');
     same(chainOut.subarray(chain.length, chain.length + tail.length), tail, 'further IFD unchanged');
   }
+  for (const property of ['title','description']) for (const language of ['x-default','pl']) {
+    const xml = '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:' + property + '><rdf:Alt><rdf:li xml:lang="' + language + '">Dom</rdf:li><rdf:li xml:lang="en">House</rdf:li><rdf:li xml:lang="de">Haus</rdf:li></rdf:Alt></dc:' + property + '></rdf:Description></rdf:RDF></x:xmpmeta>';
+    const before = c.xmpRead(xml, false), entry = before.entries.find((e) => e.xmpLocal === property);
+    ok(entry.val === 'Dom', 'XMP shows the first language');
+    const out = c.xmpApply(before, [{...entry, action:'set', val:'Domek'}]);
+    const after = c.xmpRead(new TextDecoder().decode(out), false), changed = after.entries.find((e) => e.xmpLocal === property);
+    const items = c.xmlEls(changed.container);
+    ok(changed.val === 'Domek' && items.length === 3 && c.xmlAttr(items[0], 'xml:lang') === language, 'XMP edits the shown language with its attributes');
+    ok(c.xmlText(items[1]) === 'House' && c.xmlAttr(items[1], 'xml:lang') === 'en' && c.xmlText(items[2]) === 'Haus' && c.xmlAttr(items[2], 'xml:lang') === 'de', 'XMP keeps other languages');
+    const deleted = c.xmpApply(after, [{...changed, action:'del'}]);
+    ok(deleted === null || !new TextDecoder().decode(deleted).includes('House'), 'XMP deletes the whole Alt property');
+    ok(before.entries.find((e) => e.xmpLocal === property).val === 'Dom', 'XMP input unchanged');
+  }
   for (const action of ['set', 'del']) {
     const jr = c.jpegRead(M.eraseJpegMetadata());
     const jo = ops(jr.entries, 'author', action, 'New');
@@ -182,3 +196,5 @@ export async function byteTests() {
   console.log(`Byte regressions: ${checks} checks passed (Node).`);
   return c;
 }
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await byteTests();

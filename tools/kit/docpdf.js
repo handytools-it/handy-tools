@@ -388,8 +388,8 @@ async function docToPdf(src, D, title) {
         var v = c.of ? c.of.b : c.b, L = function (b, x1, y1, x2, y2) { if (b) lines.push({ k: 'l', x1: x1, y1: y1, x2: x2, y2: y2, w: b.w, c: b.c, dash: b.dash, two: b.two, cap: true }); };
         if (c.vm !== 'more') L(c.b.top, c.x, 0, c.x + c.w, 0); var under = c.vm && made[made.indexOf(r) + 1] && made[made.indexOf(r) + 1].cells.some(function (z) { return z.at === c.at && z.vm === 'more'; }); if (!under) L(c.vm === 'more' ? c.b.bottom : v.bottom, c.x, hh, c.x + c.w, hh); L(v.left, c.x, 0, c.x, hh); L(v.right, c.x + c.w, 0, c.x + c.w, hh);
       });
-      var row = { h: hh, sb: 0, ops: ops.concat(lines), nb: false };
-      if (!r.whole && !r.exact && !r.merged) row.split = function (H) {
+      var row = { h: hh, sb: 0, ops: ops.concat(lines), nb: false, table: true, whole: r.whole };
+      if (!r.exact && !r.merged) row.split = function (H) {
         var a = [], b = [], got = false, left = false;
         cells.forEach(function (c) { var h = c.m.t + c.m.b, n = 0; while (n < c.rows.length && h + c.rows[n].sb + c.rows[n].h <= H) { h += c.rows[n].sb + c.rows[n].h; n++; } while (n > 0 && n < c.rows.length && c.rows[n].nb) n--; if (n) got = true; if (n < c.rows.length) left = true; a.push(over({}, c, { rows: c.rows.slice(0, n), va: 'top' })); var rs = c.rows.slice(n); if (rs.length && n) rs[0] = over({}, rs[0], { sb: 0 }); b.push(over({}, c, { rows: rs, va: 'top' })); });
         if (!got || !left) return null; var size = function (l) { return Math.max.apply(null, l.map(function (c) { return tall(c.rows) + c.m.t + c.m.b; })); }; return [paint(r, a, Math.min(H, size(a)), true), paint(r, b, size(b), false)];
@@ -430,9 +430,11 @@ async function docToPdf(src, D, title) {
         var n = i + 1, H = (fresh ? 0 : r.sb) + r.h; while (n < rows.length && rows[n].nb && !rows[n].brk) { H += rows[n].sb + rows[n].h; n++; }
         var space = page.bottom - y;
         if (H > space + .5) {
-          var alone = (fresh ? 0 : r.sb) + r.h, cut = r.split && !(r.nb && fresh) ? r.split(space - (fresh ? 0 : r.sb)) : null, high = page.bottom - page.top;
+          var high = page.bottom - page.top, alone = (fresh ? 0 : r.sb) + r.h, cut = r.split && (!r.whole || r.h > high || r.tried) && !(r.nb && fresh) ? r.split(space - (fresh ? 0 : r.sb)) : null;
+          if (r.table && H > high + .5 && !r.split) say('tight');
           if (cut && (r.h > space)) { put(over({}, r, { h: cut[0].h, ops: cut[0].ops })); rows = rows.slice(0, i).concat([over({}, cut[1], { heads: r.heads, nb: false })], rows.slice(i + 1)); next(); if (r.heads) r.heads.forEach(put); continue; }
-          if (!fresh && (H <= high || alone > space)) { next(); if (r.heads) r.heads.forEach(put); r = rows[i] = over({}, r, { auto: true }); if (H <= high) { for (; i < n; i++) put(rows[i]); continue; } }
+          if (!fresh && !r.tried && (H <= high || alone > space)) { next(); if (r.heads) r.heads.forEach(put); r = rows[i] = over({}, r, { auto: true }); if (H <= page.bottom - y + .5) { for (; i < n; i++) put(rows[i]); continue; } if (r.split) { rows[i] = over({}, r, { tried: true }); continue; } }
+          if (r.table && r.h > page.bottom - y + .5) say('tight');
           put(rows[i]); i++; continue;
         }
         for (; i < n; i++) put(rows[i]);

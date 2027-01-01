@@ -258,6 +258,12 @@ function sendAction(payload) {
   return apiJson('/room/api/rooms/' + encodeURIComponent(S.roomId) + '/action', 'POST', payload, S.token).then(function (r) {
     if (r.status === 401) { handleLostSeat('removed'); return r; }
     if (r.status === 404) { handleLostSeat('not_found'); return r; }
+    if (r.status === 409 && r.data && r.data.error === 'stale_round') {
+      return apiJson('/room/api/rooms/' + encodeURIComponent(S.roomId) + '/state', 'GET', undefined, S.token).then(function (fresh) {
+        if (fresh.ok && fresh.data && fresh.data.state) applyRoomState(fresh.data.state);
+        return r;
+      }).catch(function () { return r; });
+    }
     if (!r.ok) {
       toast(errorText(r.data && r.data.error, r.status));
       return r;
@@ -1237,7 +1243,7 @@ function updateRoomDom(st) {
           onclick: function () {
             if (!S.state || S.state.phase !== 'voting' || S.state.me.observer) return;
             var nextCard = S.state.me.card === c.code ? null : c.code;
-            sendAction({ type: 'vote', card: nextCard });
+            sendAction({ type: 'vote', card: nextCard, roundNo: S.state.roundNo });
           }
         },
           el('span', { class: c.label.length > 3 ? 'v long' : 'v', text: c.label }),

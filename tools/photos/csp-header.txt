@@ -1,6 +1,6 @@
 # Nagłówek dla serwera dla adresu tego narzędzia (zamiast ogólnego script-src 'self'; style-src 'self').
 # Skróty zmieniają się przy każdej zmianie pliku. Zasady z pliku (meta) i z nagłówka obowiązują razem.
-Content-Security-Policy: default-src 'none'; script-src 'sha256-ixhWEDGekB14M3H5O0gvc47+6inrMBvxUnlzSmVlKfo='; style-src 'sha256-MsQK/Th/C+Npje3SkA2HoAM6lVpGC4TDmim9s7ycuWM='; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'
+Content-Security-Policy: default-src 'none'; script-src 'sha256-vWwpHlJIHqcvGjBdZJHMifVR8/r+PgHOFxl8ExvTjqA='; style-src 'sha256-MsQK/Th/C+Npje3SkA2HoAM6lVpGC4TDmim9s7ycuWM='; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'
 
 # SHA-256 pliku photos.html:
-1181a89efb10a0f28f731c54a68699b2520cbba09908db644afe26c76af00588
+ffe94c68aa7c0e53dbc35d052d8f7f05fa4fd3380af8a46f992601844942bb68

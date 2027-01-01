@@ -502,6 +502,26 @@ try {
   }
   await pageDark.waitForFunction(() => document.querySelector('.room-count')?.textContent === '5 osób');
 
+  // Hold the request before it reaches the server, across a change of round.
+  let releaseVote, voteSent;
+  const heldVote = new Promise((ok) => { voteSent = ok; });
+  const voteGate = new Promise((ok) => { releaseVote = ok; });
+  await pageDark.route('**/action', async (route) => {
+    const body = route.request().postDataJSON();
+    if (body.type === 'vote') { voteSent(body); await voteGate; }
+    await route.continue();
+  });
+  await pageDark.click('.hand-grid .pc[data-card="5"]');
+  const payload = await heldVote;
+  await pageDark.click('#btn-reveal'); await pageDark.waitForSelector('#btn-next');
+  await pageDark.click('#btn-next'); await pageDark.waitForSelector('#btn-reveal');
+  const staleResponse = pageDark.waitForResponse((res) => res.url().endsWith('/action') && res.request().postDataJSON().type === 'vote');
+  const refreshed = pageDark.waitForResponse((res) => res.url().endsWith('/state'));
+  releaseVote();
+  const stale = await staleResponse; await refreshed;
+  check('vote carries round number and late request is rejected silently', Number.isInteger(payload.roundNo) && stale.status() === 409 && (await stale.json()).error === 'stale_round' && await pageDark.locator('.hand-grid .pc[aria-pressed="true"]').count() === 0 && (await pageDark.locator('.toast').innerText()).trim() === '');
+  await pageDark.unroute('**/action');
+
   // The answer to the own vote comes late, after newer states: it must not bring the old state back
   await pageDark.route('**/action', async (r) => { const answer = await r.fetch(); await new Promise((f) => setTimeout(f, 900)); await r.fulfill({ response: answer }); });
   const lateAnswer = pageDark.waitForResponse('**/action');
@@ -573,6 +593,8 @@ try {
   await ctxDark.close();
 
   section('Console errors and network isolation');
+  // the browser itself writes down the one late vote that was refused on purpose above
+  const late = log.consoleErrors.findIndex((e) => /status of 409/.test(e)); if (late >= 0) log.consoleErrors.splice(late, 1);
   check('zero console errors and zero page errors', log.consoleErrors.length === 0 && log.pageErrors.length === 0, [...log.consoleErrors, ...log.pageErrors].join(' | '));
   check('zero requests outside the server', log.outsideRequests.length === 0, log.outsideRequests.join(' | '));
 } finally {

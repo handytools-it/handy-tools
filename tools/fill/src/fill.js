@@ -223,7 +223,8 @@ async function fillPdf(tpl, value, row, odd, flat) {
       f.setText(v); f.updateAppearances(font);
     } else if (x.kind === 'check') { if (YES.test(v.trim()) || plainName(v) && plainName(v) === plainName(nameOf(f.acroField.getOnValue()))) f.check(); else f.uncheck(); }
     else {
-      var opts = f.getOptions(), hit = opts.filter(function (o) { return plainName(o) === plainName(v); })[0];
+      var opts = f.getOptions(), hit = opts.filter(function (o) { return o.trim() === v.trim(); })[0], simple = plainName(v);
+      if (hit === undefined && simple) { var matches = opts.filter(function (o) { return plainName(o) === simple; }); if (matches.length === 1) hit = matches[0]; }
       if (v.trim() === '') f.clear(); else if (hit !== undefined) f.select(hit); else if (x.kind === 'list' && f instanceof PDFLib.PDFDropdown && f.isEditable()) f.select(v); else { note('option', x.name); f.clear(); }
       if (x.kind === 'list') f.updateAppearances(font);
     }
@@ -271,7 +272,7 @@ function oddTexts(odd) {
   if (odd.notes) out.push(L('Footnotes are at the end of the document, not at the bottom of the page.', 'Przypisy są na końcu dokumentu, a nie na dole strony.'));
   if (odd.columns) out.push(L('Text in columns may be split between them differently.', 'Tekst w kolumnach może być podzielony między nie inaczej.'));
   if (odd.wrap) out.push(L('Text may flow around pictures and tables differently.', 'Tekst może inaczej opływać obrazy i tabele.'));
-  if (odd.tight) out.push(L('A text did not fit in a box or a table row of a fixed height.', 'Tekst nie zmieścił się w polu albo w wierszu tabeli o stałej wysokości.'));
+  if (odd.tight) out.push(L('Text did not fit in a box, a table row of a fixed height, or on a page.', 'Tekst nie zmieścił się w polu, w wierszu tabeli o stałej wysokości albo na stronie.'));
   return out;
 }
 
@@ -399,6 +400,7 @@ function cellText(c, book, how) {
   var n = Number(c.v);
   if (c.v === '' || !isFinite(n)) return c.v;
   var code = book.formats[c.s] || '';
+  if (hasCondition(code)) return numberText(n, null, false, how.decimal);
   if (/^\[\$-F800\]/i.test(code)) code = 'sys:long'; else if (/^\[\$-F400\]/i.test(code)) code = 'h:mm:ss';      // "the long date of this computer" and "the time of this computer"
   if (code === '@') return c.v;
   if (isDateCode(code)) {
@@ -554,7 +556,7 @@ async function readData(file) {
   return { name: file.name, kind: 'csv', enc: d.enc, sep: g.sep, table: toTable(rows, function (v) { return v === undefined ? '' : v; }) };
 }
 /** Every choice of a file or a sheet has a number. Only the last one may put its data on the page, and the name of the sheet changes together with the data. */
-var dataTurn = 0;
+var dataTurn = 0, templateTurn = 0;
 async function openSheet(d, index, turn) {
   var got = await readSheet(d.book, index);
   if (turn !== dataTurn) return;
@@ -651,6 +653,7 @@ function problems() {
 
 /** Opens the document of the row that is shown in step 3 as a PDF, in a new tab of the browser. */
 async function peek() {
+  if (S.reading || S.templateReading) return;
   var tab = window.open('', '_blank'), odd = {}, box = ui.peekSay; box.replaceChildren(); S.peeking = true; ui.peekBtn.disabled = true;
   try {
     var state = makeSnapshot(); state.odd = odd;
@@ -663,7 +666,7 @@ async function peek() {
 }
 
 async function make() {
-  if (S.busy || S.reading) return;
+  if (S.busy || S.reading || S.templateReading) return;
   forgetOutput();
   var state = makeSnapshot(), tpl = state.tpl, r = range(state), names = fileNames(state), pdf = asPdf(state), odd = state.odd;
   var mine = { turn: makeTurn, count: r.count }; makeJob = mine;
@@ -790,9 +793,10 @@ async function trySamples() {
 /* ---- loading ---- */
 
 async function loadTemplate(file) {
-  S.tplError = ''; forgetOutput();
-  try { S.tpl = await readTemplate(file); S.patternTouched = false; autoMap(); }
-  catch (e) { S.tpl = null; S.tplError = e && e.code ? e.code : (e && (e.name === 'RangeError' || /alloc|memory/i.test(String(e.message))) ? 'memory' : 'broken'); }
+  var turn = ++templateTurn;
+  S.tplError = ''; forgetOutput(); S.templateReading = true; paintAll();
+  try { var tpl = await readTemplate(file); if (turn !== templateTurn) return; S.tpl = tpl; S.templateReading = false; S.patternTouched = false; autoMap(); }
+  catch (e) { if (turn !== templateTurn) return; S.templateReading = false; S.tpl = null; S.tplError = e && e.code ? e.code : (e && (e.name === 'RangeError' || /alloc|memory/i.test(String(e.message))) ? 'memory' : 'broken'); }
   paintAll();
 }
 async function loadData(file) {
@@ -962,7 +966,7 @@ function paintMatch() {
     bits.forEach(function (b) { if (b[0] === '\u0001') line.appendChild(el('mark', { text: b.slice(1, -1) || '\u00A0' })); else if (b) { b.split(/(\{\{[^{}\r\n]{1,200}\}\})/).forEach(function (x) { if (/^\{\{/.test(x)) line.appendChild(el('span', { class: 'left', text: x })); else if (x) line.appendChild(document.createTextNode(x)); }); } });
     lines.push(line); shown++;
   });
-  ui.peekBtn = el('button', { class: 'btn quiet', type: 'button', id: 'peek', onclick: peek }, icon('next'), L('Open this row as a PDF', 'Otwórz ten wiersz jako PDF')); ui.peekSay = el('div', { class: 'odd' });
+  ui.peekBtn = el('button', { class: 'btn quiet', type: 'button', id: 'peek', disabled: S.reading || S.templateReading, onclick: peek }, icon('next'), L('Open this row as a PDF', 'Otwórz ten wiersz jako PDF')); ui.peekSay = el('div', { class: 'odd' });
   box.appendChild(el('div', { class: 'row' }, ui.peekBtn)); box.appendChild(ui.peekSay);
   if (tpl.kind === 'pdf') return;
   box.appendChild(el('details', { class: 'preview', open: true }, el('summary', { text: L('The text of this document', 'Tekst tego dokumentu') }), el('div', { class: 'sheet', lang: '' }, lines),
@@ -1000,7 +1004,7 @@ function paintMake() {
   for (var row = r.from - 1; row < r.to; row++) S.tpl.fields.forEach(function (f) { valueOf(f.name, row, state); });
   oddTexts(state.odd).forEach(function (text) { notes.push(el('p', { class: 'msg warn', text: text })); });
   ui.notes.replaceChildren.apply(ui.notes, notes);
-  ui.makeBtn.hidden = S.busy; ui.makeBtn.disabled = !r.count; ui.makeBtn.replaceChildren(icon('copy'), L('Make ' + r.count + ' ' + plural(r.count, 'document', 'documents'), 'Utwórz ' + r.count + ' ' + plural(r.count, 'dokument', 'dokumenty', 'dokumentów')));
+  ui.makeBtn.hidden = S.busy; ui.makeBtn.disabled = !r.count || S.reading || S.templateReading; ui.makeBtn.replaceChildren(icon('copy'), L('Make ' + r.count + ' ' + plural(r.count, 'document', 'documents'), 'Utwórz ' + r.count + ' ' + plural(r.count, 'dokument', 'dokumenty', 'dokumentów')));
   ui.stopBtn.hidden = !S.busy; ui.bar.hidden = !S.busy;
   if (S.busy) paintProgress(); else ui.state.textContent = '';
   ui.outErr.textContent = S.outError ? reason(S.outError) : '';
@@ -1014,7 +1018,7 @@ function paintMake() {
     ui.outNames.replaceChildren.apply(ui.outNames, S.out.names.slice(0, 8).map(function (n) { return el('li', { text: n }); }).concat(S.out.names.length > 8 ? [el('li', { class: 'hint', text: L('and ' + (S.out.names.length - 8) + ' more', 'i jeszcze ' + (S.out.names.length - 8)) })] : []));
   }
 }
-function paintAll() { closeList(); paintTemplate(); paintData(); paintMatch(); paintNames(); paintMake(); ui.again.hidden = !(S.tpl || S.data || S.tplError || S.dataError); }
+function paintAll() { closeList(); paintTemplate(); paintData(); paintMatch(); paintNames(); paintMake(); ui.again.hidden = !(S.tpl || S.data || S.tplError || S.dataError || S.templateReading); }
 
 function seg(legend, name, options, value, onpick) {
   return el('fieldset', { class: 'seg' }, el('legend', { text: legend }), options.map(function (o) {
@@ -1049,7 +1053,7 @@ function draw(body) {
     el('p', { class: 'hint', text: L('A spreadsheet (XLSX) or a CSV file. The first row holds the names of the columns. Each next row gives one document.', 'Arkusz (XLSX) albo plik CSV. W pierwszym wierszu są nazwy kolumn. Każdy następny wiersz daje jeden dokument.') }),
     ui.dataIn, fileBox(ui.dataIn, L('Choose the data', 'Wybierz dane')), ui.dataBox), loadData);
 
-  ui.again = el('button', { class: 'btn quiet', type: 'button', hidden: true, onclick: function () { dataTurn++; S.reading = false; S.tpl = null; S.data = null; S.tplError = ''; S.dataError = ''; S.map = {}; forgetOutput(); S.pattern = ''; S.patternTouched = false; S.from = ''; S.to = ''; paintAll(); ui.first.focus(); } }, icon('bin'), L('Start over', 'Zacznij od nowa'));
+  ui.again = el('button', { class: 'btn quiet', type: 'button', hidden: true, onclick: function () { dataTurn++; templateTurn++; S.reading = false; S.templateReading = false; S.tpl = null; S.data = null; S.tplError = ''; S.dataError = ''; S.map = {}; forgetOutput(); S.pattern = ''; S.patternTouched = false; S.from = ''; S.to = ''; paintAll(); ui.first.focus(); } }, icon('bin'), L('Start over', 'Zacznij od nowa'));
   ui.first = el('button', { class: 'btn quiet', type: 'button', onclick: function () { trySamples(); } }, icon('copy'), L('Try it with the samples', 'Wypróbuj na wzorach'));
   var start = el('section', { class: 'card intro', 'aria-label': L('Samples', 'Wzory do pobrania') },
     el('p', { class: 'lead', text: L('One document for every row of a spreadsheet', 'Jeden dokument dla każdego wiersza arkusza') }),

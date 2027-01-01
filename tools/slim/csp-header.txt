@@ -1,6 +1,6 @@
 # Nagłówek dla serwera dla adresu tego narzędzia (zamiast ogólnego script-src 'self'; style-src 'self').
 # Skróty zmieniają się przy każdej zmianie pliku. Zasady z pliku (meta) i z nagłówka obowiązują razem.
-Content-Security-Policy: default-src 'none'; script-src 'sha256-HYbGF73iHcli/ESB5DQjwub3LwiCp8C9jr9z+g3bFNo=' 'wasm-unsafe-eval'; style-src 'sha256-RHdACvu7u526bNkkSotJvrXo7G2c4gQmNbMD3b0dIu0='; img-src data: blob:; worker-src blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'
+Content-Security-Policy: default-src 'none'; script-src 'sha256-1WqN7cZG8pZklbJwvl6WVxSzs3J6b+wsHtWc0Ms1N68=' 'wasm-unsafe-eval'; style-src 'sha256-RHdACvu7u526bNkkSotJvrXo7G2c4gQmNbMD3b0dIu0='; img-src data: blob:; worker-src blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'
 
 # SHA-256 pliku slim.html:
-c0715934bf104a1059af22a561d01352e644bea4f03a417d20e34f53fe584a5d
+5c91cf61755d9361ce3447a8d81e81ed66ac7ab07e7c65b69839fe5857052c74

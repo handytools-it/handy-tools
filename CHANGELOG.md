@@ -2,6 +2,17 @@
 
 The newest version is on top. A tool saved on your disk does not update itself: take the new file from [handytools.it](https://handytools.it).
 
+## 1.0.4 (1 January 2027)
+
+Fixes after a third review. All tools carry the same number; the ones named below changed.
+
+- **Handy Fill, documents as PDF:** a table row taller than a page goes on to the next page, also when Word was told to keep it together and when the table repeats its header. When text cannot fit because the row has a fixed height, you are told.
+- **Handy Fill, PDF forms:** a value in a list is matched exactly first. When it fits no option or more than one, the field stays empty and you are told, instead of getting a wrong option.
+- **Handy Fill:** a template that is still being read can no longer replace a newer one or come back after you started over. A date format with a condition is written as a plain number.
+- **Handy Meta:** changing a title or a description leaves its versions in other languages alone.
+- **Handy Deck:** pressing Enter twice no longer counts an answer twice, and your own pictures go to the cards in the order of the files.
+- **Rooms of Handy Deck:** a vote that arrives late no longer lands in the next round.
+
 ## 1.0.3 (1 January 2027)
 
 Fixes after a second review. All tools carry the same number; the ones named below changed.

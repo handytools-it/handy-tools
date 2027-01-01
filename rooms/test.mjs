@@ -2,6 +2,7 @@
 // Server tests for Handy Deck online rooms (fetch only, no browser).
 // Run: node rooms/build.mjs && node rooms/test.mjs
 import http from 'node:http';
+import { roomRegressions } from '../tools/test/regressions.mjs';
 import net from 'node:net';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -153,6 +154,8 @@ function hasNoRemovedFields(obj) {
   return obj && !('title' in obj) && !('subject' in obj) && !('round' in obj) && !('history' in obj);
 }
 
+await roomRegressions(check);
+
 // ---- 1. Health, static assets, security headers, source checks ----
 section('Health, static assets, and source checks');
 {
@@ -285,6 +288,15 @@ section('No value leaks before reveal and removed fields ignored');
       method: 'POST', token: tokA, body: { type: 'next_round', subject: 'Should be ignored', title: 123 },
     });
     check('next_round resets votes and ignores subject/title fields', next1.status === 200 && next1.data.state.phase === 'voting' && next1.data.state.me.card === null && hasNoRemovedFields(next1.data.state) && !next1.text.includes('Should be ignored'), next1.text.slice(0, 200));
+
+    const oldRound = reveal.data.state.roundNo, currentRound = next1.data.state.roundNo;
+    const lateVote = await jsonReq(srv.url, `/room/api/rooms/${roomId}/action`, {method:'POST', token:tokB, body:{type:'vote', card:'8', roundNo:oldRound}});
+    const afterLate = await jsonReq(srv.url, `/room/api/rooms/${roomId}/state`, {token:tokB});
+    check('old round vote rejected without changing the new round', Number.isInteger(oldRound) && currentRound === oldRound + 1 && lateVote.status === 409 && lateVote.data.error === 'stale_round' && afterLate.data.state.me.card === null);
+    const freshVote = await jsonReq(srv.url, `/room/api/rooms/${roomId}/action`, {method:'POST', token:tokB, body:{type:'vote', card:'8', roundNo:currentRound}});
+    check('current round vote accepted with existing response fields', freshVote.status === 200 && freshVote.data.ok === true && freshVote.data.state.roundNo === currentRound && freshVote.data.state.me.card === '8' && freshVote.data.state.people.length === 4 && freshVote.data.state.no > next1.data.state.no);
+    const legacyVote = await jsonReq(srv.url, `/room/api/rooms/${roomId}/action`, {method:'POST', token:tokB, body:{type:'vote', card:null}});
+    check('legacy vote without round number still accepted', legacyVote.status === 200 && legacyVote.data.state.me.card === null);
 
     // Scale change to tee: distribution only
     const setTee = await jsonReq(srv.url, `/room/api/rooms/${roomId}/action`, { method: 'POST', token: tokA, body: { type: 'scale', scale: 'tee' } });

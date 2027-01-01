@@ -1,6 +1,6 @@
 # Nagłówek dla serwera dla adresu tego narzędzia (zamiast ogólnego script-src 'self'; style-src 'self').
 # Skróty zmieniają się przy każdej zmianie pliku. Zasady z pliku (meta) i z nagłówka obowiązują razem.
-Content-Security-Policy: default-src 'none'; script-src 'sha256-Cj/VX2M5A2LuNMHfVRMhZNiUjHyoao6TaCfMU40THak='; style-src 'sha256-4qJ8xHtfVRZ/Llo5c7MgwhsuTo8bes/0pJDE3rc5uMU='; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'
+Content-Security-Policy: default-src 'none'; script-src 'sha256-b05l4acxsqMlEcgTFAlj17D4X+dLqLchAwEhfMqcLTg='; style-src 'sha256-4qJ8xHtfVRZ/Llo5c7MgwhsuTo8bes/0pJDE3rc5uMU='; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'
 
 # SHA-256 pliku wheel.html:
-ccf85839e57f0105f00f5096c939ff6a285d2643639b2d11026ab2d7f49a7322
+1babf1fff7efafa411ba664394516ac50f4f06960b3605dbc36f3de598b9d7e4
