@@ -1,6 +1,6 @@
 # Nagłówek dla serwera dla adresu tego narzędzia (zamiast ogólnego script-src 'self'; style-src 'self').
 # Skróty zmieniają się przy każdej zmianie pliku. Zasady z pliku (meta) i z nagłówka obowiązują razem.
-Content-Security-Policy: default-src 'none'; script-src 'sha256-Ad/KLfDw2IwYBZtj5ZTApsUnMhcYrQQ/a2RT5f/OB5I='; style-src 'sha256-f3/nwQRwu4frA3ofmUtXJUOLbdMPJV8GzGd/UkBebPk='; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'
+Content-Security-Policy: default-src 'none'; script-src 'sha256-ruMctOYdjpBUGkkDyAgWnEqVKrrtm9knA6tX4ZdnxGY='; style-src 'sha256-f3/nwQRwu4frA3ofmUtXJUOLbdMPJV8GzGd/UkBebPk='; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'
 
 # SHA-256 pliku deck.html:
-b02c10bb24df0edb988a9e5262c91fc46ff3d5187ac88aa0b6a0db93b17686ee
+7085befb4fbf2a7963c37b80b00d827429ece697b80665d6b2074032569c2995

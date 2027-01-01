@@ -357,7 +357,10 @@ function numberText(n, decimals, group, dec) {
   var text = whole + (parts[1] ? dec + parts[1] : '');
   return (neg && /[1-9]/.test(text) ? '-' : '') + text;
 }
+/** Does a format choose between its parts by the value, as in `[>=1000]0.0," k";0`? */
+function hasCondition(code) { return /\[\s*[<>=]+\s*[-+]?[\d.]/.test(code.replace(/"[^"]*"|\\./g, '')); }
 function numberByCode(n, code, dec) {
+  if (hasCondition(code)) return numberText(n, null, false, dec);      // the plain number, as with fractions
   var toks = codeTokens(code);
   if (!toks.some(function (t) { return t.digit; })) return numberText(n, null, false, dec);
   if (toks.some(function (t) { return t.ch && /e/i.test(t.ch); }) || toks.some(function (t) { return t.ch === '/'; })) return numberText(n, null, false, dec);      // scientific and fractions: the plain number
@@ -550,10 +553,12 @@ async function readData(file) {
   var rows = parseCsv(d.text.slice(g.skip), g.sep, 0);
   return { name: file.name, kind: 'csv', enc: d.enc, sep: g.sep, table: toTable(rows, function (v) { return v === undefined ? '' : v; }) };
 }
-async function openSheet(index) {
-  var d = S.data;
-  if (d.kind !== 'xlsx') return;
+/** Every choice of a file or a sheet has a number. Only the last one may put its data on the page, and the name of the sheet changes together with the data. */
+var dataTurn = 0;
+async function openSheet(d, index, turn) {
   var got = await readSheet(d.book, index);
+  if (turn !== dataTurn) return;
+  S.sheet = index;
   d.nocache = got.nocache;
   d.raw = got.rows;
   d.table = toTable(got.rows, function (c) { return c === undefined ? '' : cellText(c, d.book, { dates: S.dates, decimal: S.decimal || (lang === 'pl' ? ',' : '.') }); });
@@ -658,7 +663,7 @@ async function peek() {
 }
 
 async function make() {
-  if (S.busy) return;
+  if (S.busy || S.reading) return;
   forgetOutput();
   var state = makeSnapshot(), tpl = state.tpl, r = range(state), names = fileNames(state), pdf = asPdf(state), odd = state.odd;
   var mine = { turn: makeTurn, count: r.count }; makeJob = mine;
@@ -791,19 +796,24 @@ async function loadTemplate(file) {
   paintAll();
 }
 async function loadData(file) {
+  var turn = ++dataTurn;
   S.dataError = ''; forgetOutput(); S.from = ''; S.to = '';
   try {
-    S.data = await readData(file);
-    if (S.data.kind === 'xlsx') { S.sheet = Math.max(0, S.data.sheets.findIndex(function (s) { return !s.hidden; })); await openSheet(S.sheet); }
+    S.reading = true;
+    var d = await readData(file);
+    if (d.kind === 'xlsx') await openSheet(d, Math.max(0, d.sheets.findIndex(function (s) { return !s.hidden; })), turn);
+    if (turn !== dataTurn) return;
+    S.data = d; S.reading = false;
     autoMap();
-  } catch (e) { S.data = null; S.dataError = e && e.code ? e.code : (e && (e.name === 'RangeError' || /alloc|memory/i.test(String(e.message))) ? 'memory' : 'broken'); }
+  } catch (e) { if (turn !== dataTurn) return; S.reading = false; S.data = null; S.dataError = e && e.code ? e.code : (e && (e.name === 'RangeError' || /alloc|memory/i.test(String(e.message))) ? 'memory' : 'broken'); }
   paintAll();
 }
 async function pickSheet(i) {
+  var turn = ++dataTurn, d = S.data;
   forgetOutput();
-  S.sheet = i; S.dataError = ''; S.from = ''; S.to = '';
-  try { await openSheet(i); autoMap(); }
-  catch (e) { S.data.table = null; S.dataError = e && e.code ? e.code : 'broken'; }
+  S.dataError = ''; S.from = ''; S.to = ''; S.reading = true;
+  try { await openSheet(d, i, turn); if (turn !== dataTurn) return; S.reading = false; autoMap(); }
+  catch (e) { if (turn !== dataTurn) return; S.reading = false; S.sheet = i; d.table = null; S.dataError = e && e.code ? e.code : 'broken'; }
   paintAll();
 }
 
@@ -1039,7 +1049,7 @@ function draw(body) {
     el('p', { class: 'hint', text: L('A spreadsheet (XLSX) or a CSV file. The first row holds the names of the columns. Each next row gives one document.', 'Arkusz (XLSX) albo plik CSV. W pierwszym wierszu są nazwy kolumn. Każdy następny wiersz daje jeden dokument.') }),
     ui.dataIn, fileBox(ui.dataIn, L('Choose the data', 'Wybierz dane')), ui.dataBox), loadData);
 
-  ui.again = el('button', { class: 'btn quiet', type: 'button', hidden: true, onclick: function () { S.tpl = null; S.data = null; S.tplError = ''; S.dataError = ''; S.map = {}; forgetOutput(); S.pattern = ''; S.patternTouched = false; S.from = ''; S.to = ''; paintAll(); ui.first.focus(); } }, icon('bin'), L('Start over', 'Zacznij od nowa'));
+  ui.again = el('button', { class: 'btn quiet', type: 'button', hidden: true, onclick: function () { dataTurn++; S.reading = false; S.tpl = null; S.data = null; S.tplError = ''; S.dataError = ''; S.map = {}; forgetOutput(); S.pattern = ''; S.patternTouched = false; S.from = ''; S.to = ''; paintAll(); ui.first.focus(); } }, icon('bin'), L('Start over', 'Zacznij od nowa'));
   ui.first = el('button', { class: 'btn quiet', type: 'button', onclick: function () { trySamples(); } }, icon('copy'), L('Try it with the samples', 'Wypróbuj na wzorach'));
   var start = el('section', { class: 'card intro', 'aria-label': L('Samples', 'Wzory do pobrania') },
     el('p', { class: 'lead', text: L('One document for every row of a spreadsheet', 'Jeden dokument dla każdego wiersza arkusza') }),

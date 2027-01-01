@@ -977,8 +977,9 @@ function exifEncodeVal(op, le) {
   return { type: type, cnt: nums.length, bytes: nb };
 }
 
-/** Applies EXIF ops without moving MakerNote or any existing offsets. Returns new TIFF Uint8Array or null if empty. */
-function exifApply(parsed, ops, maxBytes) {
+/** Applies EXIF ops without moving MakerNote or any existing offsets. Returns new TIFF Uint8Array or null if empty.
+ *  `holes`: ranges that nothing uses after these changes. Only given when the block did not fit without them. */
+function exifApply(parsed, ops, maxBytes, holes) {
   if (!ops.length) return parsed ? parsed.tiff : null;
 
   // Expand compound ops (gps, gps_alt, thumbnail) into raw per-tag ops
@@ -1019,6 +1020,12 @@ function exifApply(parsed, ops, maxBytes) {
   var base = parsed ? parsed.tiff.slice() : new Uint8Array([0x4D, 0x4D, 0x00, 0x2A, 0x00, 0x00, 0x00, 0x08]);
   var appends = [], endOff = base.length;
   var alloc = function (bytes) {
+    for (var h = 0; holes && h < holes.length; h++) {
+      var from = holes[h][0] + (holes[h][0] & 1);
+      if (from + bytes.length > holes[h][1]) continue;
+      base.set(bytes, from); holes[h][0] = from + bytes.length;
+      return from;
+    }
     if (endOff & 1) { appends.push(new Uint8Array(1)); endOff++; }
     var at = endOff;
     appends.push(bytes);
@@ -1144,8 +1151,10 @@ function exifApply(parsed, ops, maxBytes) {
   // Follow the output graph, including aliases, SubIFDs and further next-IFDs.
   // Subtract live ranges rather than keeping an entire partly shared old value.
   // Real photos carry small faults (a thumbnail past the end, an unknown type): such a pointer protects nothing, and saving still works.
-  if (maxBytes && endOff > maxBytes) throw fail('exiflimit');
+  var over = !!maxBytes && endOff > maxBytes, dead = [];
+  if (over && (holes || !parsed || !freed.length)) throw fail('exiflimit');
   var result = joinBytes([base].concat(appends), endOff);
+  var clear = function (from, to) { result.fill(0, from, to); dead.push([from, to]); };
   if (parsed && freed.length) {
     var keep = [[0, 8]], seen = {}, pending = [d0Off], visited = 0;
     var protect = function (at, len) {
@@ -1189,11 +1198,21 @@ function exifApply(parsed, ops, maxBytes) {
       var at = Math.max(0, r[0]), end = Math.min(r[1], base.length);
       keep.forEach(function (live) {
         if (live[1] <= at || live[0] >= end) return;
-        if (at < live[0]) result.fill(0, at, live[0]);
+        if (at < live[0]) clear(at, live[0]);
         at = Math.max(at, live[1]);
       });
-      if (at < end) result.fill(0, at, end);
+      if (at < end) clear(at, end);
     });
+  }
+  if (over) {
+    // the same changes once more, this time into the places they set free
+    dead.sort(function (a, b) { return a[0] - b[0]; });
+    var merged = [];
+    dead.forEach(function (r) {
+      var last = merged[merged.length - 1];
+      if (last && r[0] <= last[1]) last[1] = Math.max(last[1], r[1]); else merged.push(r);
+    });
+    return exifApply(parsed, ops, maxBytes, merged);
   }
 
   return result;

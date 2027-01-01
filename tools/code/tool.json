@@ -1,7 +1,7 @@
 {
   "id": "code",
   "file": "code.html",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "date": "2027-01-01",
   "title": "Handy Tag",
   "description": "Turns a link, a text or Wi-Fi details into a QR Code to print or show. Works on your device, without the internet.",

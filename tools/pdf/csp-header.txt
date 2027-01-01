@@ -1,6 +1,6 @@
 # Nagłówek dla serwera dla adresu tego narzędzia (zamiast ogólnego script-src 'self'; style-src 'self').
 # Skróty zmieniają się przy każdej zmianie pliku. Zasady z pliku (meta) i z nagłówka obowiązują razem.
-Content-Security-Policy: default-src 'none'; script-src 'sha256-qIZa4tgX//RbBAMZ/JHpDyayqZUxtqJtsE3TE05EjJE=' 'wasm-unsafe-eval'; style-src 'sha256-L/+stg/L3ZBUhdcpw/eK873F7P3qH5ZlZv9lJ04wg0Q='; img-src data: blob:; worker-src blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'
+Content-Security-Policy: default-src 'none'; script-src 'sha256-DIZImGjhyhc+87Qope1XqJkRM70EHlK5HapVFalg6nk=' 'wasm-unsafe-eval'; style-src 'sha256-L/+stg/L3ZBUhdcpw/eK873F7P3qH5ZlZv9lJ04wg0Q='; img-src data: blob:; worker-src blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'
 
 # SHA-256 pliku pdf.html:
-65708903b376c6f0ceac3f7f0fa6a1810b6245290da59f51ee8101c4937787f8
+a80456ef642b41072c04ec7278e5b7f3bf9f614d07b739cfa609dea471d54924

@@ -66,6 +66,16 @@ export async function byteTests() {
       ok(buf(out).subarray(p.ifds.GPS.off, p.ifds.GPS.off + p.ifds.GPS.tableLen).every((x) => x === 0), 'old GPS table zero');
       unchanged(p, c.exifRead(out));
     }
+    // A block that is nearly full: the changes go into the places they set free.
+    for (const action of ['del', 'set']) {
+      const src = M.eraseExif(le, 'Ewa Nowak'), q = c.exifRead(src), limit = q.tiff.length + 8;
+      const tight = c.exifApply(q, [{ action, ifd: 'IFD0', tag: 0x013B, val: 'New Name' }], limit);
+      ok(tight.length <= limit, `${action}: fits into a full block`); unchanged(q, c.exifRead(tight));
+      const now = c.exifRead(tight).ifds.IFD0.byTag[0x13B];
+      ok(action === 'del' ? !now : buf(now.data).toString() === 'New Name\0', 'full block: author result');
+      ok(!buf(tight).includes('Ewa Nowak'), 'full block: old bytes absent');
+    }
+    assert.throws(() => { const q = c.exifRead(M.eraseExif(le)); c.exifApply(q, [{ action: 'set', ifd: 'IFD0', tag: 0x013B, val: 'x'.repeat(5000) }], q.tiff.length + 8); }); checks++;
     // Remove the entire thumbnail, including its embedded metadata, and the final Interop entry.
     const p = c.exifRead(M.eraseExif(le)), thumb = c.exifEntries(p).find((e) => e.special === 'thumbnail');
     const out = c.exifApply(p, [{ ...thumb, action: 'del' }, { action: 'del', ifd: 'Interop', tag: 1 }]);

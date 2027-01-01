@@ -32,6 +32,26 @@ export async function fillRegressions(check) {
   const en = run('oddTexts(cuts.odd)[0]'); c.lang = 'pl'; const pl = run('oddTexts(cuts.odd)[0]'); c.lang = 'en';
   check('Node: ostrzeżenie PL/EN liczy komórki raz i wskazuje wiersze/kolumny', /characters: 2/.test(en) && /B \(B\), 2/.test(en) && /A \(A\), 3/.test(en) && /znaków: 2/.test(pl) && run('cellOf(0, 1, cuts).length === 20000'));
 
+  check('Node: format z warunkiem daje zwykłą liczbę, kolory i części bez warunku działają', run(`
+    numberByCode(125, '[>=1000]0.0," k";0', '.') === '125' && numberByCode(2500, '[<1000]0;0.0," k"', '.') === '2500' &&
+    numberByCode(125, '[Red]0.00', '.') === '125.00' && numberByCode(5, '"[>1]"0', '.') === '[>1]5'`));
+  check('Node: 5000 takich samych nazw jest różnych i powstaje szybko', run(`
+    var big = [['A']]; for (var bn = 0; bn < 5000; bn++) big.push(['x']);
+    S.data = { table: toTable(big, v => v || '') }; S.map = { A: 0 }; S.pattern = 'same'; S.from = ''; S.to = '';
+    var t0 = Date.now(), nm = fileNames(), took = Date.now() - t0;
+    new Set(nm).size === 5000 && nm[0] === 'same.docx' && nm[1] === 'same-2.docx' && nm[4999] === 'same-5000.docx' && took < 300`));
+  {
+    // dwa arkusze wybrane szybko po sobie: pierwszy czyta się dłużej
+    const x = context('fill'); vm.runInContext(source('kit/zip.js'), x);
+    x.paintAll = x.autoMap = x.forgetOutput = () => {};
+    x.readSheet = async (b, i) => { await new Promise((ok) => setTimeout(ok, i === 0 ? 40 : 5)); return { rows: [['A'], ['sheet ' + i]] }; };
+    x.cellText = (v) => v;
+    vm.runInContext("S.data = { kind: 'xlsx', book: {}, sheets: [{}, {}] }", x);
+    const both = [x.pickSheet(0), x.pickSheet(1)], waiting = vm.runInContext('S.reading', x);
+    await Promise.all(both);
+    check('Node: nazwa arkusza i dane są zawsze z ostatniego wyboru', waiting === true && vm.runInContext("S.sheet === 1 && S.data.table.rows[0][0] === 'sheet 1' && !S.reading", x));
+  }
+
   // Zatrzymanie na await w tworzeniu dokumentu lub końcowego ZIP.
   for (const mode of ['docx', 'pdf', 'form']) {
     for (const change of ['live', 'replace', 'stop', 'zip']) {

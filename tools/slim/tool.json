@@ -1,7 +1,7 @@
 {
   "id": "slim",
   "file": "slim.html",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "date": "2027-01-01",
   "title": "Handy Slim",
   "description": "Makes PDF files smaller and keeps their text, links and form fields. The files stay on your device.",

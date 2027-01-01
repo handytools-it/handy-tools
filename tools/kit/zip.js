@@ -141,8 +141,9 @@ function safeName(text, fallback) {
 }
 /** Gives each name in turn a form that was not used yet: "a.pdf", "a-2.pdf", "a-3.pdf". Capital letters do not make a name different. */
 function unique(taken, name) {
-  var dot = name.lastIndexOf('.'), stem = dot > 0 ? name.slice(0, dot) : name, ext = dot > 0 ? name.slice(dot) : '', out = name, n = 2;
+  var dot = name.lastIndexOf('.'), stem = dot > 0 ? name.slice(0, dot) : name, ext = dot > 0 ? name.slice(dot) : '', out = name;
+  var next = '\n' + name.toLowerCase(), n = taken[next] || 2;      // where the search ended last time, so thousands of the same name stay quick
   while (taken[out.toLowerCase()]) out = stem + '-' + (n++) + ext;
-  taken[out.toLowerCase()] = true;
+  taken[out.toLowerCase()] = true; taken[next] = n;
   return out;
 }

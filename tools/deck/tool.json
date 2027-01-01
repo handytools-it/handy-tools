@@ -1,7 +1,7 @@
 {
   "id": "deck",
   "file": "deck.html",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "date": "2027-01-01",
   "title": "Handy Deck",
   "description": "Cards for judging together how complex a task is: pick one, hold up your phone, turn it over together. Works on your device, without the internet.",

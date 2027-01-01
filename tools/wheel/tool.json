@@ -1,7 +1,7 @@
 {
   "id": "wheel",
   "file": "wheel.html",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "date": "2027-01-01",
   "title": "Handy Wheel",
   "description": "Draws a person or a topic from your list and splits people into groups. Works on your device, without the internet.",
